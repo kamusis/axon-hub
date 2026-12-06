@@ -64,3 +64,8 @@ vendors:
       subdir: skills/modern-web-guidance
       dest: skills/modern-web-guidance
       ref: main
+    - name: web-design-guidelines
+      repo: https://github.com/vercel-labs/agent-skills.git
+      subdir: skills/web-design-guidelines
+      dest: skills/web-design-guidelines
+      ref: main

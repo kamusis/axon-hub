@@ -165,6 +165,7 @@ Follow the rules of `using-git-worktrees` strictly:
 
 2. **Coding Discipline & Repro-First Pipeline**:
    - **Think Before Coding**: Surface assumptions, verify existing architectural patterns, and evaluate contracts.
+   - **Web UI Pre-Coding Guidance (Conditional)**: When adding or refactoring layouts, CSS/animations, forms, or interactive UI controls (skip for copy-only, i18n, or pure state/schema tweaks), consult local `modern-web-guidance` guides before writing custom JS/CSS workarounds. Honor the repository's existing component primitives (e.g., shadcn/Radix) rather than replacing them with raw native elements.
    - **Simplicity First**: Minimum code that solves the problem. No speculative abstractions or unasked flexibility.
    - **Surgical Changes**: Touch only necessary lines. Match existing codebase style.
    - **Bug Fix Workflow (Mandatory Repro-First & Sequence-Verifiable-Units)**:
@@ -198,7 +199,7 @@ Follow the rules of `using-git-worktrees` strictly:
      ```bash
      cd server && go test -race <package_path>
      ```
-   - **Mopheus Frontend Web** (`apps/web/**`):
+   - **Mopheus Frontend Web / Shared Views** (`apps/web/**`, `packages/views/**`, `packages/ui/**`, `packages/core/**`, `apps/desktop/**`):
      ```bash
      make check-web
      ```
@@ -212,7 +213,8 @@ Follow the rules of `using-git-worktrees` strictly:
 
 4. **Surface-Aware Verification & Feature Map Gate (Mandatory Gate Before Qoder Review)**:
    Before submitting code to Qoder for review, **execute the physical verification strictly matching the touched interaction surface**, ensuring the real behavior is proven with concrete evidence. Never run browser verification for non-browser changes, and never skip CDP runtime verification when Web UI is touched:
-   - **Case A: Web UI Surface (`apps/web/**` touched)**:
+   - **Case A: Web UI Surface (`apps/web/**`, `packages/views/**`, `packages/ui/**` touched)**:
+     - **Web Interface Guidelines Diff Audit (Conditional)**: When the diff adds or reshapes user-facing layouts, forms, navigation, or interactive controls, review the changed UI lines against the local `web-design-guidelines` skill (`references/command.md`) — checking semantic `<Link>`/`<button>`, `:focus-visible` rings, `aria-label`/`aria-hidden`, scroll containment (`overscroll-contain`, sticky `scroll-margin-top`), `prefers-reduced-motion`, `tabular-nums`, and truncation (`min-w-0`).
      - **CDP Runtime Sensor & Zero Console Error Gate**:
        Drive the local preview instance via `verify-mopheus` with CDP sensors active:
        ```bash
