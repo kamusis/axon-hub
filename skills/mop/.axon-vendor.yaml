@@ -3,5 +3,5 @@ vendor: mop
 repo: https://github.com/enmotech/mopheus-skills.git
 subdir: skills/mop
 ref: main
-commit: 0d6dfd6a72d370c28f2e89c560629d30cfbdeee7
-synced_at: 2026-10-20T07:33:47.201331415Z
+commit: 81b65d3dec5d4986928b8fd76d9ec5c8f206f625
+synced_at: 2026-12-06T08:46:53.452883Z

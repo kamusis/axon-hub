@@ -23,7 +23,7 @@ Database and raw JSON payloads return the integer value alongside `statusName`.
 | `6` | `cancelled` | Cancelled | Abandoned or rejected without completion |
 | `7` | `archived` | Archived | Historical record removed from active views |
 
-**Uncompleted filter**: Statuses `0, 1, 2, 3, 5` are considered "uncompleted" (`mop_ticket.py list-mine`).
+**Uncompleted filter**: Statuses `0, 1, 2, 3, 5` are considered "uncompleted" (`mop ticket list --status backlog,todo,in_progress,in_review,blocked`).
 
 ### Ticket Priority (`ticket.priority` / `priorityName`)
 CLI commands accept string names: `low`, `normal`, `high`, `urgent`.
@@ -75,14 +75,13 @@ Event payloads and comment webhooks include context fields reflecting the associ
 
 | Integer | Status Key | Description |
 | :---: | :--- | :--- |
-| `0` / `1` | `deferred` / `pending` | Task registered, awaiting trigger or dispatch queue |
-| `10` | `queued` | Queued in memory/broker waiting for available runtime |
+| `1` | `deferred` | Task registered and deferred until activation or trigger |
+| `10` | `queued` | Queued in broker waiting for an available runtime |
 | `20` | `dispatched` | Dispatched to a worker node / daemon runtime |
 | `30` | `running` | Currently executing tool calls and thinking in runtime |
 | `40` | `completed` | Successfully completed; result output available |
 | `50` | `failed` | Terminated with error; check `failureReason` |
 | `60` | `cancelled` | Manually cancelled by user or watchdog |
-| `70` | `timeout` | Exceeded maximum configured run duration |
 
 ### Task Priority (`agent_task.priority` / `priorityName`)
 Same as Ticket Priority: `-1`=low, `0`=normal, `1`=high, `2`=urgent.

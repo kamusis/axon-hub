@@ -59,3 +59,8 @@ vendors:
       subdir: .agents/skills/reverse-engineer-anything
       dest: skills/reverse-engineer-anything
       ref: main
+    - name: modern-web-guidance
+      repo: https://github.com/GoogleChrome/modern-web-guidance.git
+      subdir: skills/modern-web-guidance
+      dest: skills/modern-web-guidance
+      ref: main

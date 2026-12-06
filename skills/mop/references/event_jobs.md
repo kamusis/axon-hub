@@ -126,7 +126,7 @@ Use `mop job event-schema [event]` for live CLI introspection.
 | `ticketId` | `uuid` | Associated ticket UUID | |
 | `agentId` | `uuid` | Executing agent UUID | |
 | `runtimeId` | `uuid` | Runtime node UUID | |
-| `status` | `int` | Task status enum | `10`=pending, `20`=queued, `30`=running, `40`=completed, `50`=failed, `60`=cancelled |
+| `status` | `int` | Task status enum | `1`=deferred, `10`=queued, `20`=dispatched, `30`=running, `40`=completed, `50`=failed, `60`=cancelled |
 | `priority` | `int` | Task priority | `-1`=low, `0`=normal, `1`=high, `2`=urgent |
 | `instruction` | `string` | Input instruction / prompt | |
 | `failureReason` | `string` | Error code on failure | `run_timeout`, `agent_error`, `cancelled`, etc. |
