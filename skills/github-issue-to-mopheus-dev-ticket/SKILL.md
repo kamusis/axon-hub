@@ -10,8 +10,17 @@ This skill bridges user requests, bug reports, and feature specifications betwee
 ## Core Philosophy & Weighting
 
 - **Universal & Repository-Aware**: Automatically resolves the target GitHub repository from the current working directory's Git remote origin (`<owner>/<repo>`), and auto-associates the Mopheus ticket with the matching repository project.
-- **Mopheus Dev Ticket (Primary & Authoritative)**: The Mopheus dev ticket is the **primary, authoritative internal implementation specification**. It must be written in **clear, natural, professional written Chinese**. Put the user need and concrete scenario first; keep background to only the context needed to understand them. Include code locations/root cause only when verified, then state concrete changes and acceptance criteria.
-- **GitHub Issue (Concise & Linked)**: The GitHub issue is the **external tracking issue** written in **concise English**. It must capture the core summary, proposed change, and acceptance criteria, and **MUST include a direct link to the Mopheus Dev Ticket using the Ticket UUID**.
+- **Mopheus Dev Ticket (Primary & Authoritative — 唯一详细设计与实现载体)**: The Mopheus dev ticket is the **sole authoritative specification for detailed design and implementation**. Write it in **clear, natural, professional written Chinese**. Put the user need and concrete scenario first; keep background to only the context needed to understand them. All architecture/mechanism breakdowns, verified code locations/root causes, module/file/struct changes, engineering constraints, CLI `--help`/error contracts, and test matrices belong **exclusively in the Mopheus dev ticket**.
+- **GitHub Issue (High-Level Outline Only — 提纲挈领，严禁写实现细节)**: The GitHub issue is a **high-level external tracking outline** written in **concise English**. State only the user problem/scenario, high-level goal/user-visible behavior change, observable acceptance criteria, and the **direct link to the Mopheus Dev Ticket using the Ticket UUID**. **Do NOT write implementation details** in the GitHub issue (no internal file paths, function/struct/package names, internal routing/wiring, code-level engineering constraints, or low-level test commands); keep all detailed design and implementation specifics strictly in the Mopheus dev ticket.
+- **Agent-Oriented CLI `--help` & Error Message Gate (CLI 命令面向 Agent 评审规则)**: Whenever a request adds, modifies, or refactors any CLI command or subcommand, **MUST** review and explicitly specify agent-oriented `--help` text and error messages in the Mopheus dev ticket (CLI help and errors are consumed primarily by Agents, not humans):
+  - **`--help` 面向 Agent 检查项**：
+    - **入口注册与模板对齐**：显式确认顶层命令注册了正确的 `GroupID`（避免在 `mopheus --help` 中不可见），并适配仓库模板行为（如 `subHelpTemplate` 只渲染父命令 `Short`、`COMMANDS`、`FLAGS`、`EXAMPLES` 而忽略 `Long`，`leafHelpTemplate` 才渲染 `Long`）。
+    - **权限与上下文边界前置**：在子命令 `Short` 中直接标明宿主机 vs. 沙箱/任务上下文差异与禁区（例如 `host only; forbidden in agent tasks`），让 Agent 在看子命令列表时即可避开不可用命令。
+    - **参数封闭契约**：所有 flag 说明必须写出封闭枚举集合、精确输入格式与样例（如 Go duration `15m, 1h`、RFC3339）、默认值与硬上限（如 `default 200, max 2000`），避免 Agent 参数幻觉。
+    - **结构化输出与高信噪比示例**：叶子命令 `Long` 用紧凑英文声明 `--output json` 的核心顶层字段、版本与脱敏/截断语义；`Example` 优先给可直接复用的 `--output json` 组合命令，去除面向人类的寒暄与赘述。
+  - **Error Message 面向 Agent 检查项**：
+    - **稳定机器错误码**：所有关键失败分支必须定义稳定的应用错误码（如集中定义在 `errx` 常量中），禁止散落硬编码字面量。
+    - **原因 + 边界 + 下一步动作**：错误文本用简洁英文写清失败原因、具体参数或边界、以及明确决策指引——可修正的输入错误直接给出合法值或正确用法；权限/沙箱硬拦截明确要求停止重试、禁止绕过并交由人工处理；严禁空泛报错或泄露凭据/敏感值。
 - **Writing Style & Scope Discipline (行文风格与按需裁剪规范)**:
   - **人机兼顾的工程设计表达 (Human-Friendly Architecture & Agent-Precise Implementation)**: 工单既是 AI Agent 执行代码变更的严格契约，也是人类工程师与审查者理解系统演进的核心载体。严禁仅机械罗列干瘪的代码行级指令。在具体的模块改动前，必须包含《方案设计与机理推导》章节，通过清晰直观的心智模型、ASCII 拓扑/时序图解、物理机制阐述以及改造前后对比表，将“为什么从底层能根治”、“各层系统如何受力”以及“故障与防护边界如何改变”阐述透彻，使人类与 AI 均能建立完整、统一的架构心智。
   - **自然专业的工程书面语**: 用清晰、简练的中文工程书面语编写工单。严禁机器翻译腔、公文套话和多重前置定语堆叠（例如：写“使用 `tokenAlphabet` 构造的 Base64 编码器”，不写“由 `tokenAlphabet` 构造的无填充严格编码器”）；同时保持正式规范，不使用俚语口语（如“挂了”）。
@@ -148,8 +157,9 @@ Capture `<project-id>`. If found, associate tickets with this project.
 - Categorize as `bug` or `feature`.
 - **Pre-Creation Design Decision Closure (方案决策闭环与零模棱两可自检)**:
   - 梳理拟定的技术实现方案。
+  - 若涉及新增、修改或重构任何 CLI 命令，按顶部 **Agent-Oriented CLI `--help` & Error Message Gate** 完成面向 Agent 的 `--help` 与错误信息评审，并将结论写入 Mopheus 工单的修改方案/实现约束中。
   - 自查方案是否存在任何二选一、分支备选或不确定性设计（例如“可通过配置项或环境变量控制”、“方案 A 或 方案 B”、“返回格式 A 或 B”）。
-   - **红线拦截门禁**: 若存在会改变用户可见契约且无法从需求和仓库事实确定的未决选项，不得自行假定或把选择题留进工单；向用户澄清受影响的行为后再继续。内部实现细节按项目既有模式收敛，不因此中断需求澄清。
+  - **红线拦截门禁**: 若存在会改变用户可见契约且无法从需求和仓库事实确定的未决选项，不得自行假定或把选择题留进工单；向用户澄清受影响的行为后再继续。内部实现细节按项目既有模式收敛，不因此中断需求澄清。
 
 ---
 
@@ -207,7 +217,7 @@ EOF
 ## 修改方案
 [按实际涉及的模块列出唯一确定的改法（不涉及的模块直接省略）：]
 - **后端 / 数据模型**: [涉及的 struct、service、repo、migration 变更]
-- **CLI**: [涉及的命令、flag 与输出格式]
+- **CLI**: [涉及的命令、flag、输出格式，以及面向 Agent 的 `--help`（入口分组、模板分层、上下文权限边界、flag 枚举/格式/上限、JSON 契约与示例）与错误码/错误信息规范]
 - **前端 UI**: [涉及的组件、状态与交互]
 
 ## 验收标准
@@ -226,10 +236,11 @@ EOF
 
 ### Step 3: Create or Update the Concise English GitHub Issue
 
-Create the GitHub issue in `<target-github-repo>`. The GitHub issue must stay **concise**, stating the concrete user need/scenario, the decided change, and observable acceptance criteria. Keep background to the minimum context needed; do not repeat investigation narration or copy the full ticket. It **MUST contain the Mopheus Dev Ticket link with the Ticket UUID**.
+Create the GitHub issue in `<target-github-repo>`. The GitHub issue must stay a **high-level outline (提纲挈领)** stating only the user need/scenario, the decided user-visible capability or behavior change, and observable acceptance criteria. Keep all detailed design and implementation specifics exclusively in the Mopheus Dev Ticket—never copy code-level design, internal file/function/struct names, internal route/module wiring, engineering checklists, or CLI help/error internals into the GitHub issue. It **MUST contain the Mopheus Dev Ticket link with the Ticket UUID**.
 
 > [!IMPORTANT]
-> The GitHub issue must strictly adhere to the **Zero Ambiguity & Single Concrete Design** rule: never specify alternative or undecided implementations (e.g. avoid "either X or Y", "option A or option B"). State only the single decided behavior and acceptance criteria.
+> - **Zero Ambiguity**: State only the single decided user-visible behavior and observable outcomes (never list alternatives like "either X or Y" or "option A or option B").
+> - **Outline Only (No Implementation Details)**: Keep the GitHub issue focused on *what* problem is solved and *what* observable outcome is expected. All *how* details (internal packages, file/line references, struct/API internals, engineering caveats) live only in the linked Mopheus Dev Ticket.
 
 ```bash
 gh issue create --repo <target-github-repo> \
@@ -252,13 +263,12 @@ EOF
 [Who needs what in which situation, and what observable behavior is expected. For a bug, state actual versus expected behavior.]
 
 ## Proposed Change
-- [Concrete behavior/change required by the ticket; name a file/module only when repository evidence confirms it]
-- [Additional required behavior, if any]
+- [High-level user-visible capability or behavior change; do NOT include internal file paths, struct/function names, or low-level implementation details]
+- [Additional user-visible scope or boundary, if any]
 
 ## Acceptance Criteria
-1. [Observable outcome tied to the stated scenario]
-2. [Relevant boundary behavior, if any]
-3. [Verification commands grounded in the affected code and repository test layout; if not yet known, state the test layer to cover without inventing a command]
+1. [Observable user-facing outcome tied to the stated scenario]
+2. [Relevant user-visible boundary or failure behavior, if any]
 ```
 
 > [!CAUTION]
@@ -304,7 +314,11 @@ EOF
      - 中文关键词：`或`、`或者`、`亦可`、`也可以`、`备选`、`候选方案`、`两种方式`、`可采用...也可采用...`
      - 英文关键词：`or `、`either `、`optionally `、`alternative `
    - 严禁把方案选择权、二选一决策推诿给后续的实现者。
-3. **发现模棱两可的处理流程 (Remediation)**:
+3. **CLI 面向 Agent 审查门禁（涉及 CLI 新增/修改/重构时必检）**:
+   - 确认 Mopheus 工单已显式写明面向 Agent 的 `--help` 规范（入口分组、模板分层、上下文权限边界、flag 封闭枚举/格式样例/上限、JSON 顶层字段契约与 `--output json` 示例）以及错误码/错误信息规范（稳定错误码、明确原因与可恢复动作或停止重试语义）；缺失时立即 `mopheus ticket update <ticket-uuid>` 补齐。
+4. **GitHub Issue 提纲化自检 (Outline-Only Audit)**:
+   - 确认 GitHub Issue 仅包含提纲挈领的背景、用户场景、目标能力与可观察验收标准，不包含源码路径、内部包/函数/结构体、底层路由接线或工程实现注意点；若混入实现细节，立即通过 `gh issue edit` 精简，确保所有详细设计与实现细节仅保留在 Mopheus 工单中。
+5. **发现模棱两可的处理流程 (Remediation)**:
    - 若发现上述词汇用于二选一未决设计（例如“使用 A 或 B”）：
      - **若属于措辞不够确定但方案已收敛**：**立即调用 `mopheus ticket update <ticket-uuid>` 重新更新工单正文**，消除模糊词汇，牢牢锁定唯一实现方案。
      - **若属于尚未决定的设计分歧/权衡点**：**立刻停止流程，向用户发出明确追问**，获得用户决策指令后，再行更新工单至唯一确定的方案。
