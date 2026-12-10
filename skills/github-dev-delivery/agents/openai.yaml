@@ -1,0 +1,4 @@
+interface:
+  display_name: "GitHub Dev Delivery"
+  short_description: "Ship any GitHub repo change through PR merge and Mopheus closure"
+  default_prompt: "Use $github-dev-delivery to finish and deliver the current completed code change."

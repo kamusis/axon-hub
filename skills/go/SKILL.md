@@ -38,7 +38,7 @@ This skill chains the full developer lifecycle from an incoming ticket or an in-
   - Surgical edits matching project guidelines (Simplicity First, TDD)
   - Bug Fixes: Mandatory Repro-First (failing check) -> Commit RED -> Fix -> Commit GREEN
   - Run diff-scoped verification (backend/frontend/docs tests)
-  - Mandatory Feature E2E & Runtime Verification Gate: run local E2E / `verify-mopheus`, sync feature map, and capture physical evidence before review
+  - Mandatory Surface-Matched Runtime Verification Gate: run targeted runtime/E2E verification (`verify-mopheus` + feature map in `enmotech/mopheus`, or repo-native API/CLI/UI checks elsewhere) and capture physical evidence before review
           │
           ▼
 [Phase 4: Autonomous Qoder Peer Review (relay)]
@@ -170,7 +170,7 @@ Follow the rules of `using-git-worktrees` strictly:
    - **Surgical Changes**: Touch only necessary lines. Match existing codebase style.
    - **Bug Fix Workflow (Mandatory Repro-First & Sequence-Verifiable-Units)**:
      - *Hard Prohibition*: Strictly forbid editing production/business code until the defect is reproduced as an executable check.
-     - *Step A (Reproduction Check)*: Write the narrowest executable check (Go package test, Vitest, CLI invocation, or preview test). Run it and capture the failing output matching the reported defect.
+     - *Step A (Reproduction Check)*: Write the narrowest executable check (package/unit test such as Go test, JUnit/Maven, Vitest, pytest, CLI invocation, or preview test). Run it and capture the failing output matching the reported defect.
      - *Step B (Commit RED)*: In the feature worktree, commit the failing test/reproduction first:
        ```bash
        git add <test-files> && git commit -m "test: add failing reproduction for <ticket-id>"
@@ -195,27 +195,21 @@ Follow the rules of `using-git-worktrees` strictly:
 
 3. **Execute Diff-Scoped Verification**:
    Analyze changed files (`git status --porcelain` or `git diff --name-only origin/main...HEAD`) and run scoped checks:
-   - **Mopheus Backend Go** (`server/**`, `cmd/**`):
-     ```bash
-     cd server && go test -race <package_path>
-     ```
-   - **Mopheus Frontend Web / Shared Views** (`apps/web/**`, `packages/views/**`, `packages/ui/**`, `packages/core/**`, `apps/desktop/**`):
-     ```bash
-     make check-web
-     ```
-     *(Or focused test: `cd apps/web && pnpm vitest run path/to/file.test.ts`)*
-   - **Documentation** (`packages/docs-content/**`, `docs/**`):
-     ```bash
-     make check-docs-nav
-     ```
-   - **General Repositories**:
-     Execute the repository's native test / typecheck / lint command as specified in `AGENTS.md` or `package.json` / `Makefile`.
+   - **General Repositories** (Java/Maven/Gradle, Go, Python, Node, Rust, etc.):
+     Execute the repository's native scoped test / typecheck / lint command as specified in `AGENTS.md` (or `pom.xml`, `build.gradle`, `go.mod`, `package.json`, `pyproject.toml`, `Cargo.toml`, `Makefile`). For example:
+     - Java / Maven: `mvn -f <pom.xml> test -Dtest=<TestClass>#<method>` (then full scoped module test)
+     - Java / Gradle: `./gradlew test --tests <TestClass>`
+     - Go: `go test -count=1 ./...` (or `go test -race <package_path>`)
+   - **Mopheus (`enmotech/mopheus`)**:
+     - Backend Go (`server/**`, `cmd/**`): `cd server && go test -race <package_path>`
+     - Frontend Web / Shared Views (`apps/web/**`, `packages/views/**`, `packages/ui/**`, `packages/core/**`, `apps/desktop/**`): `make check-web` *(or focused `cd apps/web && pnpm vitest run path/to/file.test.ts`)*
+     - Documentation (`packages/docs-content/**`, `docs/**`): `make check-docs-nav`
 
-4. **Surface-Aware Verification & Feature Map Gate (Mandatory Gate Before Qoder Review)**:
-   Before submitting code to Qoder for review, **execute the physical verification strictly matching the touched interaction surface**, ensuring the real behavior is proven with concrete evidence. Never run browser verification for non-browser changes, and never skip CDP runtime verification when Web UI is touched:
-   - **Case A: Web UI Surface (`apps/web/**`, `packages/views/**`, `packages/ui/**` touched)**:
+4. **Surface-Aware Verification Gate (Mandatory Gate Before Qoder Review)**:
+   Before submitting code to Qoder for review, **execute physical verification strictly matching the touched interaction surface and current repository**, ensuring real behavior is proven with concrete evidence. Never run browser verification for non-browser changes, and never invoke Mopheus-only harnesses (`verify-mopheus`, `mopheus-postgres-1`) outside `enmotech/mopheus`:
+   - **Case A: Web UI Surface (frontend/UI files touched, e.g. `apps/web/**`, `packages/views/**`, `packages/ui/**`, `frontend/**`, `src/components/**`)**:
      - **Web Interface Guidelines Diff Audit (Conditional)**: When the diff adds or reshapes user-facing layouts, forms, navigation, or interactive controls, review the changed UI lines against the local `web-design-guidelines` skill (`references/command.md`) — checking semantic `<Link>`/`<button>`, `:focus-visible` rings, `aria-label`/`aria-hidden`, scroll containment (`overscroll-contain`, sticky `scroll-margin-top`), `prefers-reduced-motion`, `tabular-nums`, and truncation (`min-w-0`).
-     - **CDP Runtime Sensor & Zero Console Error Gate**:
+     - **In `enmotech/mopheus` — CDP Runtime Sensor, Feature Map & E2E**:
        Drive the local preview instance via `verify-mopheus` with CDP sensors active:
        ```bash
        node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js \
@@ -225,7 +219,6 @@ Follow the rules of `using-git-worktrees` strictly:
          --strict-cdp
        ```
        *Hard Gate*: Requires exit code 0, 0 unhandled console errors/warnings, 0 page runtime exceptions, and verified PNG screenshot.
-     - **Feature Map & E2E**:
        - If introducing or modifying a user-facing workflow, synchronously update `features/<domain>.md` in `verify-mopheus`.
        - Run targeted Playwright spec:
          ```bash
@@ -234,17 +227,21 @@ Follow the rules of `using-git-worktrees` strictly:
          E2E_BACKEND_URL=http://localhost:8230 \
          pnpm exec playwright test --config=playwright.full.config.ts --project=external-services tests/e2e/services/<domain>/<spec-file>.spec.ts
          ```
-   - **Case B: CLI Surface (`cmd/**` or `server/cmd/**` touched)**:
-     - **Terminal Subshell Assertion**: Execute the CLI binary with real arguments, capture actual stdout/stderr, test invalid flags (asserting Usage and non-zero exit code), and validate successful command execution with exit code 0.
+     - **In other Web UI repositories**:
+       Run the repository's local typecheck/build, UI tests, and browser/E2E verification if configured; capture console-clean runtime proof for changed views.
+   - **Case B: CLI Surface (CLI entrypoints touched, e.g. `cmd/**`, `*/cmd/**`, `cli/**`, `bin/**`)**:
+     - **Terminal Subshell Assertion**: Build/run the CLI binary with real arguments, capture actual stdout/stderr, test invalid flags (asserting Usage and non-zero exit code), and validate successful command execution with exit code 0.
      - *Hard Rule*: Browser CDP is strictly NOT invoked for CLI-only changes.
-   - **Case C: Backend / DB Surface (`server/internal/**`, `migrations/**` touched)**:
-     - **API & DB State Assertion**: Execute package-focused `go test -race <package>`, curl the API endpoint, and verify row mutations directly in PostgreSQL:
-       ```bash
-       docker exec mopheus-postgres-1 psql -U mopheus -d mopheus_wt_preview_test -c "SELECT ... FROM <table> WHERE ...;"
-       ```
+   - **Case C: Backend / Service / DB Surface (backend code or migrations touched, e.g. `server/internal/**`, `src/main/**`, `*-backend/**`, `migrations/**`)**:
+     - **API & Persistence Assertion**:
+       - Run scoped package/module tests (`mvn test`, `./gradlew test`, `go test -race`, `pytest`, etc.) and verify real HTTP/RPC behavior (via `curl` against local service or real integration test without mocking owned internals) plus persisted DB/storage state when mutations are involved.
+       - **In `enmotech/mopheus`**: Verify row mutations directly in the preview PostgreSQL container:
+         ```bash
+         docker exec mopheus-postgres-1 psql -U mopheus -d mopheus_wt_preview_test -c "SELECT ... FROM <table> WHERE ...;"
+         ```
      - *Hard Rule*: Browser CDP is strictly NOT invoked for backend-only changes.
-   - **Case D: Documentation / CI (`packages/docs-content/**`, `.github/**` touched)**:
-     - Run `make check-docs-nav` or `make check-workflows`.
+   - **Case D: Documentation / CI (`docs/**`, `packages/docs-content/**`, `.github/**` touched)**:
+     - Run configured docs/workflow checks (`make check-docs-nav` / `make check-workflows` in `enmotech/mopheus`, or repository-native validators elsewhere).
    - **Hard Gate**: Require exit code 0, zero test failures, and non-empty physical evidence matching the affected surface. If verification fails, fix locally until clean before dispatching to Phase 4.
 
 5. **Verification Guardrail**:
@@ -285,7 +282,7 @@ Once local changes, diff-scoped checks, and the feature's targeted surface verif
    - **Standard PR** (focused or single-subsystem change): `--timeout 15m`
    - **Large / complex PR** (cross-module refactor, schema + backend + frontend, or heavy race/E2E verification): `--timeout 30m` (optionally `--idle-timeout 10m` if a single test command runs >5m without transcript writes)
    ```bash
-   relay send <link-name> --to qoder --timeout 15m -t review -m "工单: <工单标题/ID>\nURL: <工单URL>\nWorktree: <worktree_path>\n分支: <branch_name>\n【重点关注与改动说明】\n<简述改动核心逻辑>\n【物理验证证据】\n- 单测/E2E 结果: <测试通过日志与退出码 0>\n- 复现时序证明 (Bug修复时必填): <红灯提交 SHA 与复现失败日志 -> 绿灯提交 SHA 与通过日志>\n- 交互表面证据:\n  * UI 改动: 截图 /tmp/...png + CDP 审计 /tmp/...cdp.json (0 console errors)\n  * CLI 改动: 终端调用完整 stdout/stderr 与 exit code 0\n  * 后端改动: API 响应 JSON + DB 查询落盘记录\n- 特性地图同步: <新增/更新的 features/*.md 路径>"
+   relay send <link-name> --to qoder --timeout 15m -t review -m "工单: <工单标题/ID>\nURL: <工单URL>\nWorktree: <worktree_path>\n分支: <branch_name>\n【重点关注与改动说明】\n<简述改动核心逻辑>\n【物理验证证据】\n- 单测/E2E 结果: <测试通过日志与退出码 0>\n- 复现时序证明 (Bug修复时必填): <红灯提交 SHA 与复现失败日志 -> 绿灯提交 SHA 与通过日志>\n- 交互表面证据:\n  * UI 改动: 截图 /tmp/...png + CDP 审计 /tmp/...cdp.json (0 console errors)\n  * CLI 改动: 终端调用完整 stdout/stderr 与 exit code 0\n  * 后端改动: API 响应 JSON + DB/存储落盘记录\n- 特性地图同步 (仅 Mopheus UI 改动适用): <新增/更新的 features/*.md 路径或 N/A>"
    ```
    *Execution note: `relay send` (and `relay ask`) wait for Qoder's headless execution to finish, guarded by both the wall-clock `--timeout` ceiling (e.g. `15m` standard / `30m` large PR) and the `5m` idle activity watchdog.*
 
@@ -336,5 +333,5 @@ Present a clear, high-signal summary report:
    - Developing in a worktree represents substantial feature work.
    - **STOP here** and hand control back to the user with actionable next options:
      - Preview testing in local environment (e.g. `make start` or preview harness)
-     - Complete delivery pipeline (`/github-mopheus-dev-delivery` or `git-commit-and-push`)
+     - Complete delivery pipeline (`/github-dev-delivery`, `/github-mopheus-dev-delivery`, or `git-commit-and-push`)
      - Manual inspection / diff check (`git log -p`)
