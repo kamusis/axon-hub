@@ -24,3 +24,23 @@
   - `mop channel send`: pass `--session "$session_id"` for an existing chat session, or `--installation "$installation_id" --user "$user_id"` for a bound private recipient; use `--content-file` or `--content-stdin` for multi-line bodies.
   - Inside an agent task bound to an external channel, inspect `mop chat history --help`, `mop chat thread --help`, and `mop chat send-channel --help`.
 - **SMTP Email**: Check `mop email config --help` and `mop email send --help`. Use `--body-file` for HTML or long bodies, and pass `--local` only when the user explicitly chooses local profile SMTP over workspace SMTP. Verify recipients, subject, body, and attachments before sending; if delivery status is ambiguous after a timeout, verify before retrying.
+
+## Shared CLI Reference
+
+### Attachments
+
+<!-- cli-ref:begin:attachments -->
+- `mop attachment list [--ticket <id>] [--task <id>] [--session <id>] [--source ticket|chat] [--type <ext|cat>] [--search <str>] --output json` — List attachments for the relevant ticket, task, or chat session (`{ attachments, page, perPage, total, totalPages, hasMore }`). Supply `--ticket`, `--task`, or `--session` with the exact ID. `--task` matches the task ID on attachment records.
+- `mop attachment get <id> --output json` — Read a known attachment ID, including `filename`, `sizeBytes`, `markdownUrl`, and `canDelete`.
+- `mop attachment references <id> --output json` — Inspect active ticket, comment, and chat references pointing to an attachment; `hiddenCount > 0` indicates active references invisible to the caller that still block deletion (409).
+- `mop attachment upload <file> [--ticket <id>] [--output markdown|json]` — Upload a workspace attachment (max 100 MiB). Pass `--ticket` to register a standalone sidebar attachment reference on that ticket; prints a `file[name](url)` snippet by default.
+- `mop ticket attachment remove <ticket-id> <attachment-id>` — Detach a standalone sidebar attachment reference from a ticket without deleting the file.
+- `mop attachment delete <id> [--force] [--yes]` — Delete an attachment file. Active references block deletion with 409 conflict unless `--force` is passed.
+- `mop attachment chat-upload <file>` — (Chat mode) Upload a file for the assistant reply (max 100 MiB). Paste the exact printed reference into your reply only when you want the uploaded file shown; the server binds the upload to your current task automatically. Ticket or comment scope is rejected; use `mop ticket ... --attachment` there.
+<!-- cli-ref:end:attachments -->
+
+### Chat History
+
+<!-- cli-ref:begin:chat -->
+- `mop chat message [--recent N] --output json` — Read persisted messages in the chat session (`{ messages, nextBefore: { before, beforeId }, hasMore }`; `messages` is `[]` when empty). In Agent Tasks, the session ID is loaded from the task environment; use this when the provider's local session cache is unavailable or incomplete, or when a fresh session needs prior Mopheus context.
+<!-- cli-ref:end:chat -->

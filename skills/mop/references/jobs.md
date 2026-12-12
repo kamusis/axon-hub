@@ -30,4 +30,13 @@ mop job trigger-add "$job_id" --kind schedule \
   --cron '0 9 * * 1-5' --timezone Asia/Shanghai
 ```
 
-See [`enums.md`](enums.md) for job status, trigger kind, and job run status integers.
+See [`enums.md`](enums.md) for job trigger type and job run status integers (`0=running, 1=completed, 2=failed, 3=skipped`) and [`json_conventions.md`](json_conventions.md) for pagination envelopes.
+
+## Shared CLI Reference
+
+<!-- cli-ref:begin:jobs -->
+- `mop job list --output json` — List jobs (scheduled/event/webhook agent automations; see `enums.md` for `triggerType` `0=schedule, 1=event, 2=webhook`).
+- `mop job get <id> --output json` — Get job details including triggers (`job_trigger.kind` uses strings `schedule`, `webhook`, `event`).
+- `mop job runs <id> --output json` — List job run history (`{ runs, page, perPage, total, totalPages, hasMore }`; `status`: `0=running, 1=completed, 2=failed, 3=skipped`).
+- `mop job transfer-owner --ids <id1,id2> --to <user-id> --output json` — Transfer ownership of selected jobs to a workspace member.
+<!-- cli-ref:end:jobs -->

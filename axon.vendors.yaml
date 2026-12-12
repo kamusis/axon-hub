@@ -69,3 +69,78 @@ vendors:
       subdir: skills/web-design-guidelines
       dest: skills/web-design-guidelines
       ref: main
+    - name: wecomcli-shared
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-shared
+      dest: skills/wecomcli-shared
+      ref: main
+    - name: wecomcli-message
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-message
+      dest: skills/wecomcli-message
+      ref: main
+    - name: wecomcli-email
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-email
+      dest: skills/wecomcli-email
+      ref: main
+    - name: wecomcli-doc
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-doc
+      dest: skills/wecomcli-doc
+      ref: main
+    - name: wecomcli-doc-manage
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-doc-manage
+      dest: skills/wecomcli-doc-manage
+      ref: main
+    - name: wecomcli-sheet
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-sheet
+      dest: skills/wecomcli-sheet
+      ref: main
+    - name: wecomcli-smartsheet
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-smartsheet
+      dest: skills/wecomcli-smartsheet
+      ref: main
+    - name: wecomcli-smartpage
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-smartpage
+      dest: skills/wecomcli-smartpage
+      ref: main
+    - name: wecomcli-todo
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-todo
+      dest: skills/wecomcli-todo
+      ref: main
+    - name: wecomcli-calendar
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-calendar
+      dest: skills/wecomcli-calendar
+      ref: main
+    - name: wecomcli-meeting
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-meeting
+      dest: skills/wecomcli-meeting
+      ref: main
+    - name: wecomcli-disk
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-disk
+      dest: skills/wecomcli-disk
+      ref: main
+    - name: wecomcli-contact
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-contact
+      dest: skills/wecomcli-contact
+      ref: main
+    - name: wecomcli-media
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-media
+      dest: skills/wecomcli-media
+      ref: main
+    - name: wecomcli-pptx
+      repo: https://github.com/WecomTeam/wecom-cli.git
+      subdir: skills/wecomcli-pptx
+      dest: skills/wecomcli-pptx
+      ref: main

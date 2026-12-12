@@ -12,7 +12,7 @@ Use `mop` to run Mopheus operations. If only `mopheus` is installed, replace `mo
 1. **CLI Check**: Run `mop --version`. When the binary is missing or outdated, login is needed, or multiple deployments exist, read [`references/setup.md`](references/setup.md).
 2. **Workspace & Git Verification Gate**: Confirm the active server and authenticated user before workspace calls, and pass `--workspace-id "$workspace_id"` explicitly. Inside a Git repository, match the workspace or project by repository name or slug first. If a target workspace is missing or ambiguous, stop immediately, list candidate names and slugs, and ask the user to choose—never guess.
 3. **Multi-Profile Isolation**: Treat user references to "env", "profile", "server", "instance", "环境", or "服务器" as `--profile <name>`. Combine `--profile <name> --workspace-id "$workspace_id"` for compound contexts. Never run mutating config or login commands (`mop config set`, `mop login`) without `--profile` when targeting a named environment.
-4. **Live Flag Verification & Compact JSON**: Read the matching reference page below and verify exact parameters with `mop <cmd> --help` before running unfamiliar commands. When a command supports `--output json`, append `--compact` (`--output json --compact`) to strip null/empty fields and follow pagination (`--page`/`--limit` or `--offset`).
+4. **Live Flag Verification & Compact JSON**: Read the matching reference page below and verify exact parameters and single-command JSON schemas with `mop <cmd> --help` before running unfamiliar commands. When a command supports `--output json`, append `--compact` (`--output json --compact`) to strip `null` and empty fields (missing keys under `--compact` mean unset/empty, not an error) and follow pagination per [`references/json_conventions.md`](references/json_conventions.md).
 
 ## Route by User Intent
 
@@ -29,6 +29,7 @@ Use `mop` to run Mopheus operations. If only `mopheus` is installed, replace `mo
 
 Domain-contract references (load only when needed by the task):
 - [Enums & Companion `*Name` Fields](references/enums.md)
+- [JSON Output Conventions & Pagination](references/json_conventions.md)
 - [Event-Driven Jobs & `event-filter` Semantics](references/event_jobs.md)
 - [Interactive Ticket Decision Widgets](references/ticket_widgets.md)
 - Official product documentation (fallback for deeper concepts): https://mopheus.enmotech.com/docs

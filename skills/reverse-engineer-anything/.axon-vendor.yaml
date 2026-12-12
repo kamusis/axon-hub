@@ -3,5 +3,5 @@ vendor: reverse-engineer-anything
 repo: https://github.com/morluto/rea.git
 subdir: .agents/skills/reverse-engineer-anything
 ref: main
-commit: 0134732fcd59c129ac4ab39f64b12858a5a101aa
-synced_at: 2026-10-20T07:34:03.853796456Z
+commit: 7878d98f302bb33db38055cb206eeffb00f98ce5
+synced_at: 2026-12-12T03:28:05.001403723Z
