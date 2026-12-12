@@ -1,6 +1,6 @@
 ---
 name: github-dev-delivery
-description: "Deliver a completed GitHub code change end-to-end across any GitHub repository (including swissql-core, mopheus-support, and new projects): run repo-scoped verification, commit, push, create/reuse PR, wait for checks, squash-merge, safely clean feature worktree, and sync Mopheus dev ticket and GitHub issue when present."
+description: "Deliver a completed GitHub code change end-to-end across any GitHub repository: run repo-scoped verification, commit, push, create/reuse PR, wait for checks, squash-merge, safely clean feature worktree, and sync GitHub issue and Mopheus ticket when present."
 ---
 
 # GitHub Dev Delivery
@@ -30,7 +30,7 @@ Apply `## [MOPHEUS-ONLY]` at the end of this skill **only** when the repository'
    - Confirm repository identity with `gh repo view <owner>/<repo> --json nameWithOwner,defaultBranchRef,url`.
    - Check [references/repo-overrides.md](references/repo-overrides.md) for any known overrides matching `<owner>/<repo>`.
 2. Read repository instructions (`AGENTS.md`, `CLAUDE.md`, `CONTRIBUTING.md`) and build manifests to determine the required verification commands.
-3. Attempt to resolve at most one existing GitHub issue from explicit context or branch/PR data. Do not create a new issue. If none is found, record `github_issue=SKIPPED` and continue; STOP if multiple candidates are ambiguous.
+3. Attempt to resolve at most one existing GitHub issue from explicit context or branch/PR data. Do not create a new issue. If none is found, record `github_issue=SKIPPED` and continue; STOP if multiple candidates are ambiguous. *(When Mopheus is in scope, also resolve workspace and ticket per `## [MOPHEUS-ONLY] §B–C`.)*
 
 ## 2. Verify and commit
 
@@ -77,6 +77,8 @@ Apply `## [MOPHEUS-ONLY]` at the end of this skill **only** when the repository'
 
 ## 5. Update default branch and clean only this worktree
 
+> **Mopheus Agent Task Sandbox Guard**: If `$MOPHEUS_AGENT_TASK_ID` is set or the repository is backed by a `.repos/<workspace-id>` shared bare cache, **STOP and follow `## [MOPHEUS-ONLY] §A` instead of steps 1–7 below** (never run `git worktree prune`, `git worktree remove`, or fast-forward a shared default-branch worktree).
+
 1. Fast-forward the main worktree safely from `origin`:
    - Inspect the main worktree with `git status --porcelain`.
    - If dirty: stash uncommitted user changes first (`git stash push -u -m "github-dev-delivery-auto-stash"`).
@@ -88,8 +90,7 @@ Apply `## [MOPHEUS-ONLY]` at the end of this skill **only** when the repository'
 4. Remove only the target worktree when clean and classified merged with no review items.
 5. Delete only its local feature branch; use `-D` solely for a detector-confirmed squash merge. Prune remote tracking refs (`git remote prune origin`) and stale worktree metadata.
 6. Verify the worktree path, local branch, and remote branch are absent, and `<default-branch>` is clean and synchronized.
-7. Optional repo-local harnesses and indexes (execute only if present):
-   - If a standing disposable preview harness worktree (`preview-test` or `.worktrees/preview-test`) exists, update it to `origin/<default-branch>`.
+7. Optional repo-local index sync (execute only if present):
    - If `$main_worktree/.codegraph` exists and `codegraph` is on `PATH`, run `(cd "$main_worktree" && codegraph sync)`.
 
 ## Failure and final report
@@ -164,3 +165,6 @@ Perform after the merge is verified whenever `mopheus_ticket` was resolved (even
 5. When `repo pr sync` succeeded, read `mopheus <target-connection-args> --workspace-id <workspace-id> repo links --ticket <id>` and require the merged `git_pull_request` entry (plus `git_issue` when `github_issue` was resolved).
 6. Set the ticket to `done` (if not already `done`) only after step 1 succeeded and steps 2–5 either succeeded or took the unregistered-repository warning fallback.
 7. Re-read the ticket (and links when synced) to confirm `done` status and accurate URLs. Include issue, ticket, and link state (or any unregistered-repo `WARNING`), plus the exact command and exit code proving any `SKIPPED` record unreachable.
+
+### E. Optional Mopheus Preview Harness Sync (Host Local Only)
+When running on a local host (not in a Mopheus Agent Task sandbox) inside `enmotech/mopheus`, if a standing disposable preview harness worktree (`preview-test` or `.worktrees/preview-test`) exists, update it to `origin/<default-branch>` during Stage 5.

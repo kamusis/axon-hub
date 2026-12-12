@@ -1,6 +1,6 @@
 ---
 name: using-git-worktrees
-description: Create and switch to an isolated git worktree for feature development. Syncs local main with origin/main when a remote exists (or branches directly from local main in local-only repos), auto-defaults to .worktrees/ without prompting, verifies .gitignore isolation, and enforces no unprompted push/PR/merge.
+description: Create and switch to an isolated git worktree for feature development. Resolves and syncs the repository's default branch (main/master) with origin when a remote exists (or branches directly from the local default branch in local-only repos), auto-defaults to .worktrees/ without prompting, verifies .gitignore isolation, and enforces no unprompted push/PR/merge.
 ---
 
 # Using Git Worktrees
@@ -9,11 +9,11 @@ description: Create and switch to an isolated git worktree for feature developme
 
 Git worktrees create isolated workspaces sharing the same repository, allowing work on multiple branches simultaneously without switching.
 
-**Core principle:** Synced `main` baseline + systematic directory selection + safety verification = reliable isolation.
+**Core principle:** Synced default-branch baseline (`<default-branch>`, typically `main` or `master`) + systematic directory selection + safety verification = reliable isolation.
 
 ## Scope
 
-Apply `## [MOPHEUS-ONLY]` below **only** when running inside a Mopheus Agent Task (`$MOPHEUS_AGENT_TASK_ID` is set). For all host/local repositories, skip `## [MOPHEUS-ONLY]` completely.
+Apply `## [MOPHEUS-ONLY]` below **only** when running inside a Mopheus Agent Task (`$MOPHEUS_AGENT_TASK_ID` is set or the repository is backed by a `.repos/<workspace-id>` shared bare cache). For all host/local repositories, skip `## [MOPHEUS-ONLY]` completely.
 
 ## Directory Selection Process
 
@@ -74,28 +74,40 @@ No .gitignore verification needed - outside project entirely.
 project=$(basename "$(git rev-parse --show-toplevel)")
 ```
 
-### 2. Sync Local `main` Branch (When `origin` Remote Exists)
+### 2. Resolve & Sync Local Default Branch (When `origin` Remote Exists)
 
-**MUST keep `main` as the canonical base branch.** If an `origin` remote is configured, sync local `main` with `origin/main` (fast-forward only) before creating the worktree; if this is a **local-only repository with no `origin` remote**, skip the fetch cleanly without blocking and branch directly from local `main`:
+**MUST resolve and keep the repository's canonical default branch (`default_branch`, typically `main` or `master`) as the base branch.** If an `origin` remote is configured, sync local `$default_branch` with `origin/$default_branch` (fast-forward only) before creating the worktree; if this is a **local-only repository with no `origin` remote**, skip the fetch cleanly without blocking and branch directly from local `$default_branch`:
 
 ```bash
-# Sync local main with origin/main if origin remote exists; pass through for local-only repos
+# Resolve default branch: origin/HEAD -> main -> master -> current branch
+default_branch=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')
+if [ -z "$default_branch" ]; then
+  if git show-ref --verify --quiet refs/heads/main; then
+    default_branch=main
+  elif git show-ref --verify --quiet refs/heads/master; then
+    default_branch=master
+  else
+    default_branch=$(git symbolic-ref --short -q HEAD)
+  fi
+fi
+
+# Sync local default branch with origin/<default-branch> if origin remote exists; pass through for local-only repos
 if git remote get-url origin >/dev/null 2>&1; then
   current_branch=$(git symbolic-ref --short -q HEAD)
-  if [ "$current_branch" = "main" ]; then
-    git fetch origin main
-    git merge --ff-only origin/main
+  if [ "$current_branch" = "$default_branch" ]; then
+    git fetch origin "$default_branch"
+    git merge --ff-only "origin/$default_branch"
   else
-    # Fast-forward local main ref directly without switching current checkout
-    git fetch origin main:main
+    # Fast-forward local default branch ref directly without switching current checkout
+    git fetch origin "$default_branch:$default_branch"
   fi
 fi
 ```
 
-**If `origin` exists and fast-forward fails** (e.g., local `main` has unpushed or diverged commits):
+**If `origin` exists and fast-forward fails** (e.g., local `$default_branch` has unpushed or diverged commits):
 - **STOP** and report the divergence to the user before creating the worktree.
 
-### 3. Create Worktree from `main`
+### 3. Create Worktree from `<default-branch>`
 
 ```bash
 # Determine full path
@@ -108,8 +120,8 @@ case $LOCATION in
     ;;
 esac
 
-# Create worktree with new branch explicitly starting from synced local main
-git worktree add "$path" -b "$BRANCH_NAME" main
+# Create worktree with new branch explicitly starting from synced local default branch
+git worktree add "$path" -b "$BRANCH_NAME" "$default_branch"
 cd "$path"
 ```
 
@@ -140,8 +152,8 @@ Treat every environment preparation or verification command as a separate task a
 
 ```
 Worktree ready at <full-path>
-Branch: <branch-name> (based on main @ <short-sha>)
-CodeGraph: linked from main (.codegraph ready) / not initialized
+Branch: <branch-name> (based on <default-branch> @ <short-sha>)
+CodeGraph: linked from main worktree (.codegraph ready) / not initialized
 ```
 
 ### 7. Delivery Boundaries (No Unauthorized Push / PR / Merge)
@@ -163,17 +175,17 @@ When working inside a worktree:
 | Both exist | Use `.worktrees/` |
 | Neither exists | Check CLAUDE.md/AGENTS.md → default directly to `.worktrees/` (no prompt) |
 | Directory not ignored | Add to .gitignore + commit |
-| Before `git worktree add` | If `origin` exists, sync local `main` with `origin/main` (fast-forward only); if local-only repo without `origin`, skip fetch and use local `main` |
-| Creating worktree | Always branch explicitly from `main`: `git worktree add "$path" -b "$BRANCH_NAME" main` |
+| Before `git worktree add` | Resolve `<default-branch>` (`origin/HEAD` → `main` → `master` → current); if `origin` exists, fast-forward local `<default-branch>` from `origin/<default-branch>`; if local-only repo, use local `<default-branch>` |
+| Creating worktree | Always branch explicitly from `<default-branch>`: `git worktree add "$path" -b "$BRANCH_NAME" "$default_branch"` |
 | Main .codegraph synced | Link codegraph.db into new worktree: `mkdir -p "$path/.codegraph" && ln -sf "$main_worktree/.codegraph/codegraph.db" "$path/.codegraph/codegraph.db"` |
 | Worktree created | Report path, branch, base commit, and CodeGraph status; stop |
 
 ## Common Mistakes
 
-### Branching from stale `main` or arbitrary `HEAD`
+### Branching from stale default branch or arbitrary `HEAD`
 
-- **Problem:** Omitting `<start-point>` in `git worktree add "$path" -b "$BRANCH_NAME"` branches from the current checkout's `HEAD` (which may be an unmerged feature branch or an outdated `main`), causing unintended commits or merge conflicts.
-- **Fix:** Always sync local `main` with `origin/main` (when `origin` exists) first and pass `main` explicitly as the start point.
+- **Problem:** Omitting `<start-point>` in `git worktree add "$path" -b "$BRANCH_NAME"` branches from the current checkout's `HEAD` (which may be an unmerged feature branch or an outdated default branch), causing unintended commits or merge conflicts.
+- **Fix:** Always resolve and sync local `<default-branch>` with `origin/<default-branch>` (when `origin` exists) first and pass `"$default_branch"` explicitly as the start point.
 
 ### Skipping ignore verification
 
@@ -197,8 +209,8 @@ You: I'm using the using-git-worktrees skill to set up an isolated workspace.
 
 [Check .worktrees/ - exists]
 [Verify ignored - git check-ignore confirms .worktrees/ is ignored]
-[Sync main - git fetch origin main && fast-forward local main (skipped if no origin remote)]
-[Create worktree: git worktree add .worktrees/auth -b feature/auth main]
+[Sync default branch - resolve <default-branch> (e.g. main/master), git fetch origin <default-branch> && fast-forward (skipped if no origin remote)]
+[Create worktree: git worktree add .worktrees/auth -b feature/auth <default-branch>]
 
 Worktree ready at /Users/jesse/myproject/.worktrees/auth
 Branch: feature/auth (based on main @ a1b2c3d)
@@ -207,16 +219,16 @@ Branch: feature/auth (based on main @ a1b2c3d)
 ## Red Flags
 
 **Never:**
-- Create a worktree without first syncing local `main` with `origin/main` when an `origin` remote is configured
-- Run `git worktree add "$path" -b "$BRANCH_NAME"` without explicitly specifying `main` as the start point
+- Create a worktree without first syncing local `<default-branch>` with `origin/<default-branch>` when an `origin` remote is configured
+- Run `git worktree add "$path" -b "$BRANCH_NAME"` without explicitly specifying `"$default_branch"` as the start point
 - Create worktree without verifying it's ignored (project-local)
 - Skip CLAUDE.md / AGENTS.md check
 - Run dependency installation, builds, tests, containers, services, database operations, or migrations as part of worktree creation
 - Push to remote, create a PR, or merge a PR automatically after code completion without explicit user instruction and manual verification approval (local feature-branch commits such as `/go` RED/GREEN commits inside the isolated worktree are allowed; pushing/PR/merging requires explicit authorization)
 
 **Always:**
-- Sync local `main` with `origin/main` (fast-forward only) when `origin` exists; allow local-only repositories without `origin` to branch directly from local `main`
-- Explicitly branch the new worktree from `main` (`git worktree add "$path" -b "$BRANCH_NAME" main`)
+- Resolve `<default-branch>` and sync it with `origin/<default-branch>` (fast-forward only) when `origin` exists; allow local-only repositories without `origin` to branch directly from local `<default-branch>`
+- Explicitly branch the new worktree from `<default-branch>` (`git worktree add "$path" -b "$BRANCH_NAME" "$default_branch"`)
 - Probe main worktree for synced `.codegraph/codegraph.db` and link into the new worktree
 - Follow directory priority: existing > CLAUDE.md/AGENTS.md > default directly to `.worktrees/` (non-interactive)
 - Verify directory is ignored for project-local
@@ -238,6 +250,6 @@ Branch: feature/auth (based on main @ a1b2c3d)
 
 ## [MOPHEUS-ONLY] Mopheus Agent Task Sandbox Boundary
 
-When running inside a Mopheus Agent Task (`$MOPHEUS_AGENT_TASK_ID` is set):
+When running inside a Mopheus Agent Task (`$MOPHEUS_AGENT_TASK_ID` is set or the repository is backed by a `.repos/<workspace-id>` shared bare cache):
 - **Prefer runtime-isolated checkout / `mopheus repo checkout`**: If the task runtime has already provisioned an isolated `workDir` or if the repository is registered in Mopheus, prefer using the current task `workDir` or `mopheus repo checkout --repo <repo-url>` (which creates a task-scoped worktree backed by the shared bare cache `~/.mopheus/workspace/.repos/<workspace-id>/<repo>.git`) instead of creating nested `.worktrees/` inside a task sandbox.
 - **Strictly Forbidden in Task Sandboxes**: Because bubblewrap (`bwrap`) hides sibling task `workDir` directories via `--tmpfs`, `git worktree list` inside a task sandbox will falsely report active sibling worktrees as `prunable`. **NEVER** run `git worktree prune`, `git worktree remove`, or `mopheus repo worktree prune` against a shared `.repos/<workspace-id>` bare repository or another task's `workDir`. The Mopheus Daemon automatically manages and GCs task worktrees after tasks reach terminal states.

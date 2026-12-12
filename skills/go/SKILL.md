@@ -7,11 +7,14 @@ description: End-to-end development workflow from ticket or chat consensus to pe
 
 ## Scope
 
-Apply `## [MOPHEUS-ONLY]` at the end of this skill **only** when the current repository's git remote (`origin` or `upstream`) points to `enmotech/mopheus`. For all other repositories, skip `## [MOPHEUS-ONLY]` completely.
+Apply `## [MOPHEUS-ONLY]` at the end of this skill selectively:
+- **Phase 1 (Mopheus Ticket Ingestion)**: Applies whenever a Mopheus ticket is explicitly referenced (`MOP-*` / `MOC-*` / `dev.mopheus.ai` URL / `$MOPHEUS_TICKET_ID`), even in non-Mopheus repositories (e.g. `swissql-core`, `mopheus-support`).
+- **All repo-specific overrides (Phase 3.3, 3.4, 4, 5)**: Apply **only** when the current repository's git remote (`origin` or `upstream`) points to `enmotech/mopheus`.
+- For all other repositories with no Mopheus ticket reference, skip `## [MOPHEUS-ONLY]` completely.
 
 This skill chains the full developer lifecycle from an incoming ticket or an in-flight conversation consensus to peer-reviewed, verified code:
 1. **Requirement & Scope Ingestion**: Dual-mode ingestion — parse ticket URL/ID, or inherit an agreed solution plan directly from the current conversation without external API calls.
-2. **Worktree Provisioning**: Create an isolated Git worktree branching from `main` (synced with `origin/main` when remote exists, or local `main` in local-only repos) via `using-git-worktrees`.
+2. **Worktree Provisioning**: Create an isolated Git worktree branching from the repository's default branch (`<default-branch>`, typically `main` or `master`, synced with `origin/<default-branch>` when remote exists, or local `<default-branch>` in local-only repos) via `using-git-worktrees`.
 3. **Goal-Driven Implementation**: Surgical coding, mandatory Repro-First check, Sequence-Verifiable-Units (2-commit rule for bug fixes: Red then Green), diff-scoped unit verification, and mandatory local feature E2E / runtime test pass with physical evidence.
 4. **Autonomous Peer Review**: Auto-select an independent local reviewer (`qoder` / `pi` / `claude` / `codex` / `agy`), orchestrate code review via `relay ask -t review`, and loop fixes with `-t followup` until `Verdict: APPROVED`.
 5. **Readiness Report & Handoff**: Deliver verified summary and await user instruction (strictly honoring the git safety boundary: local worktree commits from Phase 3 are expected, but no unauthorized pushes/PRs/merges).
@@ -25,14 +28,15 @@ This skill chains the full developer lifecycle from an incoming ticket or an in-
           │
           ▼
 [Phase 1: Ingestion (Dual-Mode)]
-  ├── Mode A (Ticket-Driven): Resolve GitHub issue (`gh issue view`) (or Mopheus ticket in `enmotech/mopheus`)
+  ├── Mode A (Ticket-Driven): Resolve GitHub issue (`gh issue view`) (or Mopheus ticket when explicitly referenced)
   └── Mode B (Context-Ready): Zero external calls; inherit in-flight chat consensus plan, derive branch & AC
           │
           ▼
 [Phase 2: Provision Worktree (using-git-worktrees)]
-  - If `origin` exists: sync local `main` with `origin/main` (fast-forward only); if local-only repo without `origin`: pass through using local `main`
+  - Resolve `<default-branch>` (`origin/HEAD` -> `main` -> `master` -> current branch)
+  - If `origin` exists: sync local `<default-branch>` with `origin/<default-branch>` (fast-forward only); if local-only repo without `origin`: pass through using local `<default-branch>`
   - Verify `.worktrees/` is in `.gitignore` (auto-create `.worktrees/` without prompting)
-  - Create isolated branch & worktree: `git worktree add .worktrees/<branch> -b <branch> main`
+  - Create isolated branch & worktree: `git worktree add .worktrees/<branch> -b <branch> <default-branch>`
   - Link synced `.codegraph` from main worktree into new worktree (if present)
   - Switch to worktree directory
           │
@@ -78,7 +82,7 @@ Triggered when the user invokes `/go <ticket-url>`, `/go <ticket-id>`, or `/go #
        ```bash
        gh issue view <num> --json title,body,labels
        ```
-   - *(If working in `enmotech/mopheus`, also support Mopheus Ticket URLs per `## [MOPHEUS-ONLY]` below.)*
+   - *(When a Mopheus Ticket URL or ID such as `MOP-*` / `MOC-*` / `dev.mopheus.ai` is provided, resolve it per `## [MOPHEUS-ONLY]` Phase 1 below — even in non-Mopheus repositories.)*
 2. **Summarize Scope**:
    - State the target feature or bug fix.
    - Identify affected layers/components (e.g. backend Go, web Next.js, database migrations, documentation).
@@ -88,9 +92,9 @@ Triggered when the user invokes `/go <ticket-url>`, `/go <ticket-id>`, or `/go #
 Triggered when the user invokes `/go` with no arguments, or with an action hint like `/go 修复`, `/go 按上述方案实现`, `/go 开始开发`:
 1. **Zero External API Calls**: Do not call `gh issue view` (or external ticket CLIs). Immediately inherit the solution plan, architecture consensus, or reproduction findings discussed and agreed upon in the current conversation.
 2. **Synthesize In-Flight Specification**:
-   - **Target & Scope**: Extract the core objective from recent consensus (e.g. "Task Flow 弹窗尺寸瘦身与滚动穿透修复").
+   - **Target & Scope**: Extract the core objective from recent consensus (e.g. "Modal sizing cleanup and scroll-chaining fix").
    - **Branch Name Derivation**:
-     - If a ticket ID or number was mentioned earlier in the session (e.g. `MOC-1202`), derive branch name: `fix/moc-1202-<slug>` or `feat/moc-1202-<slug>`.
+     - If an issue or ticket ID was mentioned earlier in the session (e.g. `#1202` or `ISSUE-1202`), derive branch name: `fix/issue-1202-<slug>` or `feat/issue-1202-<slug>`.
      - Otherwise, derive a concise kebab-case branch name from the problem description: `fix/<short-slug>` or `feat/<short-slug>`.
    - **Acceptance Criteria (AC)**: Convert the agreed plan points directly into numbered observable acceptance criteria to guide Phase 3 implementation and Phase 4 review.
 3. **Brief Echo & Proceed**: State the derived branch name, target scope, and AC in 1-2 lines and transition directly into Phase 2 without asking repetitive confirmation questions.
@@ -106,20 +110,31 @@ Follow the rules of `using-git-worktrees` strictly:
    project=$(basename "$(git rev-parse --show-toplevel)")
    ```
 
-2. **Sync Local `main` Branch (When `origin` Remote Exists)**:
-   Keep `main` as the canonical base branch. If an `origin` remote exists, ensure local `main` is strictly up to date with `origin/main` before branching; if this is a **local-only repository with no `origin` remote**, skip the fetch without blocking and branch directly from local `main`:
+2. **Resolve & Sync Local Default Branch (When `origin` Remote Exists)**:
+   Resolve the repository's canonical default branch (`default_branch`, typically `main` or `master`). If an `origin` remote exists, ensure local `$default_branch` is strictly up to date with `origin/$default_branch` before branching; if this is a **local-only repository with no `origin` remote**, skip the fetch without blocking and branch directly from local `$default_branch`:
    ```bash
+   default_branch=$(git symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')
+   if [ -z "$default_branch" ]; then
+     if git show-ref --verify --quiet refs/heads/main; then
+       default_branch=main
+     elif git show-ref --verify --quiet refs/heads/master; then
+       default_branch=master
+     else
+       default_branch=$(git symbolic-ref --short -q HEAD)
+     fi
+   fi
+
    if git remote get-url origin >/dev/null 2>&1; then
      current_branch=$(git symbolic-ref --short -q HEAD)
-     if [ "$current_branch" = "main" ]; then
-       git fetch origin main
-       git merge --ff-only origin/main
+     if [ "$current_branch" = "$default_branch" ]; then
+       git fetch origin "$default_branch"
+       git merge --ff-only "origin/$default_branch"
      else
-       git fetch origin main:main
+       git fetch origin "$default_branch:$default_branch"
      fi
    fi
    ```
-   *If `origin` exists and fast-forward fails (local `main` diverged or unpushed commits exist): **STOP** and report divergence to the user before proceeding.*
+   *If `origin` exists and fast-forward fails (local `$default_branch` diverged or unpushed commits exist): **STOP** and report divergence to the user before proceeding.*
 
 3. **Verify Worktree Directory & `.gitignore`**:
    - Preferred directory: `.worktrees/`.
@@ -130,11 +145,11 @@ Follow the rules of `using-git-worktrees` strictly:
    - If not ignored, add `.worktrees/` to `.gitignore`, commit immediately, and continue.
 
 4. **Derive Branch Name & Create Worktree**:
-   - Format: `feat/<ticket-id-or-slug>` or `fix/<ticket-id-or-slug>` (e.g. `feat/mop-1234-login-fix` or `fix/issue-56-auth`).
-   - Create worktree branching explicitly from `main`:
+   - Format: `feat/<ticket-id-or-slug>` or `fix/<ticket-id-or-slug>` (e.g. `feat/issue-56-auth` or `fix/login-timeout`).
+   - Create worktree branching explicitly from `$default_branch`:
      ```bash
-     git worktree add .worktrees/<branch-name> -b <branch-name> main
-     cd .worktrees/<branch-name>
+     git worktree add ".worktrees/<branch-name>" -b "<branch-name>" "$default_branch"
+     cd ".worktrees/<branch-name>"
      ```
 
 5. **Link Synced CodeGraph Index from Main Worktree**:
@@ -197,7 +212,7 @@ Follow the rules of `using-git-worktrees` strictly:
      - If unit testing requires excessive mocks of internal code, skip the bad unit test and rely on the closest real-surface executable check: integration tests with real DB, CLI invocations, or repo-native preview/E2E driving.
 
 3. **Execute Diff-Scoped Verification**:
-   Analyze changed files (`git status --porcelain` or `git diff --name-only origin/main...HEAD`, or `git diff --name-only main...HEAD` in local-only repos) and execute the repository's native scoped test / typecheck / lint command as specified in `AGENTS.md` (or `pom.xml`, `build.gradle`, `go.mod`, `package.json`, `pyproject.toml`, `Cargo.toml`, `Makefile`). For example:
+   Analyze changed files (`git status --porcelain` or `git diff --name-only origin/<default-branch>...HEAD`, or `git diff --name-only <default-branch>...HEAD` in local-only repos) and execute the repository's native scoped test / typecheck / lint command as specified in `AGENTS.md` (or `pom.xml`, `build.gradle`, `go.mod`, `package.json`, `pyproject.toml`, `Cargo.toml`, `Makefile`). For example:
    - Java / Maven: `mvn -f <pom.xml> test -Dtest=<TestClass>#<method>` (then full scoped module test)
    - Java / Gradle: `./gradlew test --tests <TestClass>`
    - Go: `go test -count=1 ./...` (or `go test -race <package_path>`)
@@ -301,7 +316,7 @@ Present a clear, high-signal summary report:
 1. **Delivery Summary**:
    - **Ticket**: `[<Ticket-ID>] <Title>` (<Ticket-URL>)
    - **Worktree**: `<full-worktree-path>`
-   - **Branch**: `<branch-name>` (based on `main` @ `<short-sha>`)
+   - **Branch**: `<branch-name>` (based on `<default-branch>` @ `<short-sha>`)
    - **Changes**: Bulleted summary of modified files and architectural impact
    - **Self-Verification**: Exact test/typecheck commands and feature E2E tests executed and confirmed passing
    - **Peer Review**: `<reviewer>` — `Verdict: APPROVED` (Session ID, Transmission ID, round count, key review highlights)
@@ -317,16 +332,19 @@ Present a clear, high-signal summary report:
 
 ---
 
-## [MOPHEUS-ONLY] `enmotech/mopheus` Overrides
+## [MOPHEUS-ONLY] Mopheus Ticket Ingestion & `enmotech/mopheus` Overrides
 
-Apply strictly when the current repository's git remote (`origin` or `upstream`) points to `enmotech/mopheus`:
+### A. Mode A Mopheus Ticket Ingestion (Any Repo with Explicit Mopheus Ticket Reference)
+Apply whenever a Mopheus Ticket URL or ID (`https://dev.mopheus.ai/w/<workspace>/tickets/<id>`, `MOP-*`, `MOC-*`, or `$MOPHEUS_TICKET_ID`) is explicitly referenced — including non-Mopheus repositories tracked in Mopheus (such as `swissql-core` or `mopheus-support`):
+- Query ticket details using `mop` / `mopheus` CLI:
+  ```bash
+  mop ticket get <ticket-id> -o json
+  ```
+  Extract Title, Description, Acceptance Criteria, Priority, Labels, and Target Repository. (In Mode B, still do zero external API calls — do not call `mop ticket get`.)
 
-- **Phase 1 (Mode A Mopheus Ticket Ingestion)**:
-  - For Mopheus Ticket URLs (`https://dev.mopheus.ai/w/<workspace>/tickets/<id>` or `MOP-XXXX`), query ticket details using `mop` / `mopheus` CLI:
-    ```bash
-    mop ticket get <ticket-id> -o json
-    ```
-    Extract Title, Description, Acceptance Criteria, Priority, Labels, and Target Repository. (In Mode B, still do zero external API calls — do not call `mop ticket get`.)
+### B. `enmotech/mopheus` Repository Overrides
+Apply **only** when the current repository's git remote (`origin` or `upstream`) points to `enmotech/mopheus`:
+
 - **Phase 3.3 (Mopheus Scoped Verification)**:
   - Backend Go (`server/**`, `cmd/**`): `cd server && go test -race <package_path>`
   - Frontend Web / Shared Views (`apps/web/**`, `packages/views/**`, `packages/ui/**`, `packages/core/**`, `apps/desktop/**`): `make check-web` *(or focused `cd apps/web && pnpm vitest run path/to/file.test.ts`)*
