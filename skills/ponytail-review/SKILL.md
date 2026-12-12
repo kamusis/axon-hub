@@ -13,6 +13,10 @@ Order of importance: correct, safe, holds under load, tested, fast, lean.
 Lean still matters: every extra line must be read, tested and fixed later.
 This is a report the user asked for, so give it in full.
 
+## Scope
+
+Apply `## [MOPHEUS-ONLY]` below **only** when the current repository's git remote (`origin` or `upstream`) points to `enmotech/mopheus`. For all other repositories, skip `## [MOPHEUS-ONLY]` completely.
+
 ## 1. Understand first
 
 - Review what the user names: uncommitted or staged changes, a branch, a PR
@@ -56,14 +60,7 @@ This is a report the user asked for, so give it in full.
 
 ## 3. Architectural Alignment (Project Rules Invariant)
 
-Lean code must never break architectural boundaries. In Mopheus and layered codebases, the following rules take precedence over brevity:
-- **Layering integrity:** Respect `Handler → Service → Repo → Database`. Never suggest bypassing the Service layer (e.g. Handler directly calling Repo or raw SQL) to "save lines".
-- **Tenant isolation:** Every workspace-scoped query and mutation must enforce `workspace_id` scoping. Never bypass tenant isolation.
-- **Go concurrency & panic safety:** Any background goroutine must be wrapped with `util.SafeGo(logger, func())` for panic recovery. Flag naked `go func()`.
-- **Service parameters:** Follow the service layer standard (`ctx, params, input`). Do not pass ad-hoc loose arguments or violate parameter structures.
-- **Error handling:** Never swallow errors. Application error codes must be defined in `errx`. In Go, use `errors.Is`/`errors.As` rather than string equality or blind discards.
-- **Frontend state ownership:** TanStack Query owns server state; Zustand owns client UI state only. Never duplicate server data into Zustand. Validate API boundaries with Zod schemas and explicit fallbacks.
-- **Single source of truth:** Reuse existing model constants, enums, and response helpers (`util.SuccessResponse`, `util.ErrorResponse`). Do not define duplicate constants or map literals.
+Lean code must never break architectural boundaries. Follow the target repository's `AGENTS.md` / `CLAUDE.md`, layering conventions, error-handling patterns, and shared helpers. (For `enmotech/mopheus`, also enforce `## [MOPHEUS-ONLY]` below.)
 
 ## 4. Check before you report
 
@@ -110,3 +107,16 @@ Nothing found: `What this change does:`, then `Looks good. Ship.` and one line
 on what you checked.
 
 Lists findings, changes no code.
+
+---
+
+## [MOPHEUS-ONLY] Mopheus Architectural Hard Rules
+
+When the current repository's git remote points to `enmotech/mopheus`, the following hard rules take precedence over brevity:
+- **Layering integrity:** Respect `Handler → Service → Repo → Database`. Never suggest bypassing the Service layer (e.g. Handler directly calling Repo or raw SQL) to "save lines".
+- **Tenant isolation:** Every workspace-scoped query and mutation must enforce `workspace_id` scoping. Never bypass tenant isolation.
+- **Go concurrency & panic safety:** Any background goroutine must be wrapped with `util.SafeGo(logger, func())` for panic recovery. Flag naked `go func()`.
+- **Service parameters:** Follow the service layer standard (`ctx, params, input`). Do not pass ad-hoc loose arguments or violate parameter structures.
+- **Error handling:** Never swallow errors. Application error codes must be defined in `errx`. In Go, use `errors.Is`/`errors.As` rather than string equality or blind discards.
+- **Frontend state ownership:** TanStack Query owns server state; Zustand owns client UI state only. Never duplicate server data into Zustand. Validate API boundaries with Zod schemas and explicit fallbacks.
+- **Single source of truth:** Reuse existing model constants, enums, and response helpers (`util.SuccessResponse`, `util.ErrorResponse`). Do not define duplicate constants or map literals.

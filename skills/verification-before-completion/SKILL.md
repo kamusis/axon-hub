@@ -9,6 +9,10 @@ description: >
 
 # Verification Before Completion (Diff-Scoped Code Review)
 
+## Scope
+
+Apply `## [MOPHEUS-ONLY]` at the end of this skill **only** when the current repository's git remote (`origin` or `upstream`) points to `enmotech/mopheus`. For all other repositories, skip `## [MOPHEUS-ONLY]` completely.
+
 ## Overview
 
 Claiming work is complete without auditing the change set against established rules creates bugs and regressions.
@@ -46,20 +50,20 @@ BEFORE claiming any status, completion, or committing/opening a PR:
    - Risky Logic & Tests: Risky new logic (branches, parsers, security, writes) must have focused behavioral tests.
 
 3. PHASE B: ARCHITECTURAL COMPLIANCE AUDIT
-   - If working in `enmotech/mopheus`: Read and apply `mopheus-code-review` (`Step 1: 1A–1G` component checklists matched to touched file paths) as the single source of truth.
-   - For all other repositories: Check the diff against the Universal Quality & Architectural Review Checklist below and the repository's `AGENTS.md` / `CLAUDE.md`.
+   - Check the diff against the Universal Quality & Architectural Review Checklist below and the repository's `AGENTS.md` / `CLAUDE.md`.
+   - (If git remote points to `enmotech/mopheus`, apply `## [MOPHEUS-ONLY]` at the bottom instead.)
 
 4. PHASE C: PHYSICAL EVIDENCE AUDIT & ADVERSARIAL VERIFICATION (Proof-First Audit)
    - Surface-Aware Evidence Chain Integrity:
      * Check whether the author supplied non-empty physical evidence matching the affected interaction surface:
        1) Exact test command output with Exit Code 0 (unit/integration tests);
        2) For bug fixes: Sequence-Verifiable-Units proof (failing reproduction log/commit before fix, and passing log/commit after fix; reject any unproven blind edits);
-       3) For user-visible UI/web changes (`apps/web/**`): Local preview screenshot path (e.g. `/tmp/mopheus-verify-<slug>.png`) AND CDP audit report (`cdp_audit.json` / `<slug>.cdp.json`) proving 0 unhandled `console.error`, 0 page runtime exceptions, and 0 network failures;
+       3) For user-visible UI/web changes: repo-native UI test/build output and console-clean browser/preview verification proof matching changed views;
        4) For CLI changes: Real terminal command execution transcript with expected stdout/stderr and exit code 0; strictly do NOT require browser CDP for CLI-only diffs;
        5) For DB/API mutations: Verifiable DB row assertion or API response payload; strictly do NOT require browser CDP for backend-only diffs;
-       6) For new/altered user journeys: Synced feature map (`features/<domain>.md`) in the project's verification skill.
-     * HARD GATE: If the author claims "tests pass" without providing command output, logs, or screenshot/CDP artifacts matching the affected surface, IMMEDIATELY REJECT:
-       `Verdict: CHANGES REQUESTED (1 blocking: Missing physical verification evidence - run tests/verify-mopheus and supply real logs/artifacts)`.
+       6) For new/altered user journeys: synced repository feature docs/specs when the repository maintains them.
+     * HARD GATE: If the author claims "tests pass" without providing command output, logs, or surface-matched runtime artifacts, IMMEDIATELY REJECT:
+       `Verdict: CHANGES REQUESTED (1 blocking: Missing physical verification evidence - run the required verification commands and supply real logs/artifacts)`.
    - Adversarial Verification (Interrogate Rule):
      * The reviewer does NOT duplicate happy-path test execution.
      * If the reviewer suspects an edge-case bug, race condition, or behavioral flaw:
@@ -75,15 +79,9 @@ BEFORE claiming any status, completion, or committing/opening a PR:
 Skip any step = incomplete review
 ```
 
-## Repository-Specific Routing: `enmotech/mopheus`
+## Universal Quality & Architectural Review Checklist (Diff Scope)
 
-When the current repository is `enmotech/mopheus` (detected via `git remote get-url origin` or `.agents/skills/mopheus-code-review/SKILL.md`):
-- **Do NOT maintain or rely on a duplicate static checklist here.**
-- **Mandatory Action**: Read `.agents/skills/mopheus-code-review/SKILL.md` (or invoke the `mopheus-code-review` skill), match the changed file paths in `git diff --name-only` against **Step 1 (`1A`–`1G`)**, and audit the diff strictly against the activated component checklists (`1A` Migrations, `1B` Go Backend & CLI, `1C` Web Frontend, `1D` Trilingual Docs, `1E` Env/Config, `1F` Agent Skills, `1G` Playwright E2E Tests).
-
-## Universal Quality & Architectural Review Checklist (Non-Mopheus / General Diff Scope)
-
-For repositories without a dedicated review skill, audit the **changed lines** against these baseline defenses:
+Audit the **changed lines** against these baseline defenses (and the repository's `AGENTS.md` / `CLAUDE.md`):
 
 | Category | Check / Guardrail (On Changed Lines Only) | Anti-Pattern to Reject in Diff |
 | :--- | :--- | :--- |
@@ -111,3 +109,17 @@ For repositories without a dedicated review skill, audit the **changed lines** a
 - Creating commits or submitting Pull Requests
 - Declaring a bug fix or feature implementation done
 - Handing off work to the user or downstream processes
+
+---
+
+## [MOPHEUS-ONLY] `enmotech/mopheus` Overrides
+
+Apply strictly when the current repository's git remote (`origin` or `upstream`) points to `enmotech/mopheus`:
+
+- **Phase B (`mopheus-code-review` single source of truth)**:
+  - Do NOT rely on a duplicate static checklist.
+  - Read `.agents/skills/mopheus-code-review/SKILL.md` (or invoke the `mopheus-code-review` skill), match the changed file paths in `git diff --name-only` against **Step 1 (`1A`–`1G`)**, and audit the diff strictly against the activated component checklists (`1A` Migrations, `1B` Go Backend & CLI, `1C` Web Frontend, `1D` Trilingual Docs, `1E` Env/Config, `1F` Agent Skills, `1G` Playwright E2E Tests).
+- **Phase C (Mopheus UI & feature-map physical evidence)**:
+  - For user-visible UI/web changes (`apps/web/**`): require local preview screenshot path (e.g. `/tmp/mopheus-verify-<slug>.png`) AND CDP audit report (`cdp_audit.json` / `<slug>.cdp.json`) proving 0 unhandled `console.error`, 0 page runtime exceptions, and 0 network failures.
+  - For new/altered user journeys: require synced feature map (`features/<domain>.md`) in `verify-mopheus`.
+  - HARD GATE rejection when evidence is missing: `Verdict: CHANGES REQUESTED (1 blocking: Missing physical verification evidence - run tests/verify-mopheus and supply real logs/artifacts)`.

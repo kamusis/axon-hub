@@ -1,6 +1,6 @@
 ---
 name: using-git-worktrees
-description: Create and switch to an isolated git worktree for feature development. Syncs local main with remote before branching, selects local .worktrees or global storage, verifies .gitignore isolation, and halts before environment setup or commits.
+description: Create and switch to an isolated git worktree for feature development. Syncs local main with origin/main when a remote exists (or branches directly from local main in local-only repos), auto-defaults to .worktrees/ without prompting, verifies .gitignore isolation, and enforces no unprompted push/PR/merge.
 ---
 
 # Using Git Worktrees
@@ -11,11 +11,9 @@ Git worktrees create isolated workspaces sharing the same repository, allowing w
 
 **Core principle:** Synced `main` baseline + systematic directory selection + safety verification = reliable isolation.
 
-## Mopheus Agent Task Sandbox Boundary
+## Scope
 
-When running inside a Mopheus Agent Task (`$MOPHEUS_AGENT_TASK_ID` is set):
-- **Prefer runtime-isolated checkout / `mopheus repo checkout`**: If the task runtime has already provisioned an isolated `workDir` or if the repository is registered in Mopheus, prefer using the current task `workDir` or `mopheus repo checkout --repo <repo-url>` (which creates a task-scoped worktree backed by the shared bare cache `~/.mopheus/workspace/.repos/<workspace-id>/<repo>.git`) instead of creating nested `.worktrees/` inside a task sandbox.
-- **Strictly Forbidden in Task Sandboxes**: Because bubblewrap (`bwrap`) hides sibling task `workDir` directories via `--tmpfs`, `git worktree list` inside a task sandbox will falsely report active sibling worktrees as `prunable`. **NEVER** run `git worktree prune`, `git worktree remove`, or `mopheus repo worktree prune` against a shared `.repos/<workspace-id>` bare repository or another task's `workDir`. The Mopheus Daemon automatically manages and GCs task worktrees after tasks reach terminal states.
+Apply `## [MOPHEUS-ONLY]` below **only** when running inside a Mopheus Agent Task (`$MOPHEUS_AGENT_TASK_ID` is set). For all host/local repositories, skip `## [MOPHEUS-ONLY]` completely.
 
 ## Directory Selection Process
 
@@ -39,18 +37,11 @@ grep -i "worktree.*director" CLAUDE.md AGENTS.md 2>/dev/null
 
 **If preference specified:** Use it without asking.
 
-### 3. Ask User
+### 3. Default Directly to `.worktrees/` (Non-Interactive)
 
-If no directory exists and no configuration preference:
-
-```
-No worktree directory found. Where should I create worktrees?
-
-1. .worktrees/ (project-local, hidden)
-2. ~/.config/superpowers/worktrees/<project-name>/ (global location)
-
-Which would you prefer?
-```
+If neither directory exists and neither `CLAUDE.md` nor `AGENTS.md` specifies a custom location:
+- **Do NOT pause or prompt the user.**
+- Default directly to project-local `.worktrees/` (aligned with `/go` unattended workflows), run the `.gitignore` safety verification below (adding and committing `.worktrees/` to `.gitignore` if missing), and proceed immediately.
 
 ## Safety Verification
 
@@ -83,23 +74,25 @@ No .gitignore verification needed - outside project entirely.
 project=$(basename "$(git rev-parse --show-toplevel)")
 ```
 
-### 2. Sync Local `main` Branch
+### 2. Sync Local `main` Branch (When `origin` Remote Exists)
 
-**MUST ensure local `main` is up to date with `origin/main` before creating the worktree:**
+**MUST keep `main` as the canonical base branch.** If an `origin` remote is configured, sync local `main` with `origin/main` (fast-forward only) before creating the worktree; if this is a **local-only repository with no `origin` remote**, skip the fetch cleanly without blocking and branch directly from local `main`:
 
 ```bash
-# Fetch latest main from remote and fast-forward local main safely
-current_branch=$(git symbolic-ref --short -q HEAD)
-if [ "$current_branch" = "main" ]; then
-  git fetch origin main
-  git merge --ff-only origin/main
-else
-  # Fast-forward local main ref directly without switching current checkout
-  git fetch origin main:main
+# Sync local main with origin/main if origin remote exists; pass through for local-only repos
+if git remote get-url origin >/dev/null 2>&1; then
+  current_branch=$(git symbolic-ref --short -q HEAD)
+  if [ "$current_branch" = "main" ]; then
+    git fetch origin main
+    git merge --ff-only origin/main
+  else
+    # Fast-forward local main ref directly without switching current checkout
+    git fetch origin main:main
+  fi
 fi
 ```
 
-**If fast-forward fails** (e.g., local `main` has unpushed or diverged commits):
+**If `origin` exists and fast-forward fails** (e.g., local `main` has unpushed or diverged commits):
 - **STOP** and report the divergence to the user before creating the worktree.
 
 ### 3. Create Worktree from `main`
@@ -151,14 +144,15 @@ Branch: <branch-name> (based on main @ <short-sha>)
 CodeGraph: linked from main (.codegraph ready) / not initialized
 ```
 
-### 7. Delivery Boundaries (No Unauthorized Commit / Push / Merge)
+### 7. Delivery Boundaries (No Unauthorized Push / PR / Merge)
 
-Developing code in a dedicated worktree typically indicates non-trivial or substantial feature work. Never commit, push, create a pull request, or merge a pull request automatically upon finishing code implementation.
+Developing code in a dedicated worktree typically indicates non-trivial or substantial feature work. Never push to remote, create a pull request, or merge a pull request automatically upon finishing code implementation.
 
 When working inside a worktree:
-- Completing code implementation and local automated tests only marks development completion inside the isolated workspace.
+- **Local commits inside the isolated feature worktree ARE permitted** when driven by development workflows such as `/go` and `tdd` (e.g., Sequence-Verifiable-Units: `Commit RED` then `Commit GREEN` for bug fixes, or clean atomic feature commits on the feature branch).
+- Completing code implementation, local feature-branch commits, and automated tests only marks development completion inside the isolated workspace.
 - **STOP and report to the user** for manual verification, UX review, and testing in the preview environment.
-- Do NOT perform `git commit`, `git push`, PR creation, or PR merge unless the user explicitly requests or authorizes it.
+- Do NOT perform `git push`, PR creation, or PR merge unless the user explicitly requests or authorizes it.
 
 ## Quick Reference
 
@@ -167,9 +161,9 @@ When working inside a worktree:
 | `.worktrees/` exists | Use it (verify ignored) |
 | `worktrees/` exists | Use it (verify ignored) |
 | Both exist | Use `.worktrees/` |
-| Neither exists | Check CLAUDE.md → Ask user |
+| Neither exists | Check CLAUDE.md/AGENTS.md → default directly to `.worktrees/` (no prompt) |
 | Directory not ignored | Add to .gitignore + commit |
-| Before `git worktree add` | Sync local `main` with `origin/main` (fast-forward only) |
+| Before `git worktree add` | If `origin` exists, sync local `main` with `origin/main` (fast-forward only); if local-only repo without `origin`, skip fetch and use local `main` |
 | Creating worktree | Always branch explicitly from `main`: `git worktree add "$path" -b "$BRANCH_NAME" main` |
 | Main .codegraph synced | Link codegraph.db into new worktree: `mkdir -p "$path/.codegraph" && ln -sf "$main_worktree/.codegraph/codegraph.db" "$path/.codegraph/codegraph.db"` |
 | Worktree created | Report path, branch, base commit, and CodeGraph status; stop |
@@ -179,17 +173,17 @@ When working inside a worktree:
 ### Branching from stale `main` or arbitrary `HEAD`
 
 - **Problem:** Omitting `<start-point>` in `git worktree add "$path" -b "$BRANCH_NAME"` branches from the current checkout's `HEAD` (which may be an unmerged feature branch or an outdated `main`), causing unintended commits or merge conflicts.
-- **Fix:** Always sync local `main` with `origin/main` first and pass `main` explicitly as the start point.
+- **Fix:** Always sync local `main` with `origin/main` (when `origin` exists) first and pass `main` explicitly as the start point.
 
 ### Skipping ignore verification
 
 - **Problem:** Worktree contents get tracked, pollute git status
 - **Fix:** Always use `git check-ignore` before creating project-local worktree
 
-### Assuming directory location
+### Pausing interactively when `.worktrees/` is absent
 
-- **Problem:** Creates inconsistency, violates project conventions
-- **Fix:** Follow priority: existing > CLAUDE.md > ask
+- **Problem:** Blocking an unattended workflow (`/go`) by asking where to place the worktree when no custom preference is configured
+- **Fix:** Follow priority: existing > CLAUDE.md/AGENTS.md > default directly to `.worktrees/` (auto-adding to `.gitignore` if needed)
 
 ### Expanding into environment setup
 
@@ -203,7 +197,7 @@ You: I'm using the using-git-worktrees skill to set up an isolated workspace.
 
 [Check .worktrees/ - exists]
 [Verify ignored - git check-ignore confirms .worktrees/ is ignored]
-[Sync main - git fetch origin main && fast-forward local main]
+[Sync main - git fetch origin main && fast-forward local main (skipped if no origin remote)]
 [Create worktree: git worktree add .worktrees/auth -b feature/auth main]
 
 Worktree ready at /Users/jesse/myproject/.worktrees/auth
@@ -213,23 +207,22 @@ Branch: feature/auth (based on main @ a1b2c3d)
 ## Red Flags
 
 **Never:**
-- Create a worktree without first syncing local `main` with `origin/main`
+- Create a worktree without first syncing local `main` with `origin/main` when an `origin` remote is configured
 - Run `git worktree add "$path" -b "$BRANCH_NAME"` without explicitly specifying `main` as the start point
 - Create worktree without verifying it's ignored (project-local)
-- Assume directory location when ambiguous
-- Skip CLAUDE.md check
+- Skip CLAUDE.md / AGENTS.md check
 - Run dependency installation, builds, tests, containers, services, database operations, or migrations as part of worktree creation
-- Commit, push, create a PR, or merge a PR automatically after code completion without explicit user instruction and manual verification approval (developing in a worktree usually denotes significant feature work; never commit/push/PR/merge without explicit authorization)
+- Push to remote, create a PR, or merge a PR automatically after code completion without explicit user instruction and manual verification approval (local feature-branch commits such as `/go` RED/GREEN commits inside the isolated worktree are allowed; pushing/PR/merging requires explicit authorization)
 
 **Always:**
-- Sync local `main` with `origin/main` (fast-forward only) before creating the worktree
+- Sync local `main` with `origin/main` (fast-forward only) when `origin` exists; allow local-only repositories without `origin` to branch directly from local `main`
 - Explicitly branch the new worktree from `main` (`git worktree add "$path" -b "$BRANCH_NAME" main`)
 - Probe main worktree for synced `.codegraph/codegraph.db` and link into the new worktree
-- Follow directory priority: existing > CLAUDE.md > ask
+- Follow directory priority: existing > CLAUDE.md/AGENTS.md > default directly to `.worktrees/` (non-interactive)
 - Verify directory is ignored for project-local
 - Stop after creating the worktree and report its path, branch, and base commit
 - Evaluate any later setup or verification command as a separate, scoped action
-- Require explicit user review and instruction before any commit, push, PR creation, or PR merge actions
+- Require explicit user review and instruction before any `git push`, PR creation, or PR merge actions
 
 ## Integration
 
@@ -240,3 +233,11 @@ Branch: feature/auth (based on main @ a1b2c3d)
 **Pairs with:**
 - **finishing-a-development-branch** - REQUIRED for cleanup after work complete
 - **executing-plans** - Work happens in this worktree
+
+---
+
+## [MOPHEUS-ONLY] Mopheus Agent Task Sandbox Boundary
+
+When running inside a Mopheus Agent Task (`$MOPHEUS_AGENT_TASK_ID` is set):
+- **Prefer runtime-isolated checkout / `mopheus repo checkout`**: If the task runtime has already provisioned an isolated `workDir` or if the repository is registered in Mopheus, prefer using the current task `workDir` or `mopheus repo checkout --repo <repo-url>` (which creates a task-scoped worktree backed by the shared bare cache `~/.mopheus/workspace/.repos/<workspace-id>/<repo>.git`) instead of creating nested `.worktrees/` inside a task sandbox.
+- **Strictly Forbidden in Task Sandboxes**: Because bubblewrap (`bwrap`) hides sibling task `workDir` directories via `--tmpfs`, `git worktree list` inside a task sandbox will falsely report active sibling worktrees as `prunable`. **NEVER** run `git worktree prune`, `git worktree remove`, or `mopheus repo worktree prune` against a shared `.repos/<workspace-id>` bare repository or another task's `workDir`. The Mopheus Daemon automatically manages and GCs task worktrees after tasks reach terminal states.

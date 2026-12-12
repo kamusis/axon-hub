@@ -9,6 +9,10 @@ description: >
 
 # Test-Driven Development (TDD) & Repro-First
 
+## Scope
+
+Apply `## [MOPHEUS-ONLY]` below **only** when the current repository's git remote (`origin` or `upstream`) points to `enmotech/mopheus`. For all other repositories, skip `## [MOPHEUS-ONLY]` completely.
+
 ## Purpose
 
 Write the test or executable reproduction first, watch it fail for the expected reason, then write the smallest implementation that makes it pass.
@@ -49,7 +53,7 @@ Verify every change and reproduction by checking the real artifact directly. Do 
 
 For any bug fix or regression repair:
 - **Strictly prohibit touching production/business code** before an executable check confirms the failure.
-- Reproduce the defect on the real surface where it occurs: unit/integration test, CLI command, HTTP request, or preview harness (`verify-mopheus`).
+- Reproduce the defect on the real surface where it occurs: unit/integration test, CLI command, HTTP request, or repo-native preview/E2E harness.
 - Verify that the failure reproduces the exact reported symptom, not a superficial setup crash or unrelated error.
 
 ### Test Behavior, Not Implementation
@@ -90,7 +94,7 @@ If writing a unit test requires:
 **STOP.** Do not write a mock-heavy unit test. Instead, use the closest executable real-surface check:
 - An integration test with a test database/in-memory instance,
 - A deterministic CLI invocation or cURL script,
-- Or physical runtime verification via `verify-mopheus` / Playwright.
+- Or physical runtime verification via the repository's preview/E2E harness (e.g. Playwright).
 
 ### Sequence Work Into Verifiable Units (Story Orders)
 
@@ -243,7 +247,7 @@ For bugs, make the broken behavior executable before changing production code. S
 8. Final evidence: Record both the failing-before log and passing-after log.
 ```
 
-If an automated unit test is impractical (e.g. requires broad mocking of internal modules or production-only state), use the closest real-surface executable check: a deterministic CLI script, cURL, or `verify-mopheus` preview test. **Prefer no new test over a bad, mock-heavy test.**
+If an automated unit test is impractical (e.g. requires broad mocking of internal modules or production-only state), use the closest real-surface executable check: a deterministic CLI script, cURL, or a repo-native preview/E2E test. **Prefer no new test over a bad, mock-heavy test.**
 
 ## Interface Design Guidance
 
@@ -283,3 +287,9 @@ Before claiming the work is complete:
 ## Related References
 
 If adding mocks or test utilities, read `testing-anti-patterns.md` in this skill directory before finalizing the test design to avoid brittle mocks and implementation coupling.
+
+---
+
+## [MOPHEUS-ONLY] Preview Harness (`enmotech/mopheus`)
+
+When working in `enmotech/mopheus`, use `verify-mopheus` / Playwright preview tests as the real-surface executable check for UI and full-stack regressions when unit tests alone cannot cover the defect.
