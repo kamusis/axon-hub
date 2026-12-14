@@ -351,16 +351,16 @@ Apply **only** when the current repository's git remote (`origin` or `upstream`)
   - Documentation / CI (`packages/docs-content/**`, `docs/**`, `.github/**`): `make check-docs-nav` / `make check-workflows`
 - **Phase 3.4 (Mopheus Surface-Matched Verification Hard Gates)**:
   - **Web UI (`apps/web/**`, `packages/views/**`, `packages/ui/**`) — CDP Runtime Sensor, Feature Map & E2E**:
-    Drive the local preview instance via `verify-mopheus` with CDP sensors active:
+    Drive the local preview instance via the `verify-mopheus` and `mopheus-integration-preview` skills (resolve each skill's directory via the harness's discovered skill path—global or project-local—never hardcoding a harness-specific root):
     ```bash
-    node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js \
+    node <mopheus-integration-preview-skill-dir>/scripts/preview_screenshot.js \
       --url "<feature-route>" \
       --output "/tmp/verify-<slug>.png" \
       --cdp-log "/tmp/verify-<slug>.cdp.json" \
       --strict-cdp
     ```
     *Hard Gate*: Requires exit code 0, 0 unhandled console errors/warnings, 0 page runtime exceptions, and verified PNG screenshot.
-    - If introducing or modifying a user-facing workflow, synchronously update `features/<domain>.md` in `verify-mopheus`.
+    - If introducing or modifying a user-facing workflow, synchronously update `features/<domain>.md` in the discovered `verify-mopheus` skill directory.
     - Run targeted Playwright spec:
       ```bash
       E2E_SKIP_SETUP=1 \
@@ -373,4 +373,4 @@ Apply **only** when the current repository's git remote (`origin` or `upstream`)
     docker exec mopheus-postgres-1 psql -U mopheus -d mopheus_wt_preview_test -c "SELECT ... FROM <table> WHERE ...;"
     ```
 - **Phase 4 (Review Evidence)**: Include screenshot `/tmp/verify-<slug>.png`, CDP log `/tmp/verify-<slug>.cdp.json`, and synced `features/<domain>.md` path in the `relay ask` review message when UI changes are involved.
-- **Phase 5 (Delivery Handoff Option)**: Also offer `/github-mopheus-dev-delivery` (provided in `.agents/skills/` inside `enmotech/mopheus`) alongside `/github-dev-delivery` and `git-commit-and-push`.
+- **Phase 5 (Delivery Handoff Option)**: Also offer `/github-mopheus-dev-delivery` (when discovered by the harness for `enmotech/mopheus`) alongside `/github-dev-delivery` and `git-commit-and-push`.
