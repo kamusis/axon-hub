@@ -20,12 +20,12 @@ Ticket lifecycle enables creating, viewing, assigning, and transitioning status 
 ## Driving it with verify-mopheus
 
 Preconditions:
-- Preview harness is healthy (`~/.gemini/config/skills/verify-mopheus/scripts/doctor.sh` passes).
+- Preview harness is healthy (`scripts/doctor.sh` in `verify-mopheus` passes).
 - Authenticated user is `alice@mopheus.dev` in workspace `dev-space` (`bb08a9c4-9f3f-414d-8632-d23909bada79`).
 
 ### Step 1: Capture Baseline Ticket List
 ```bash
-node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js \
+node <mopheus-integration-preview-skill-dir>/scripts/preview_screenshot.js \
   --url "/dev-space/tickets" \
   --output "/tmp/verify-tickets-list.png"
 ```
@@ -57,7 +57,7 @@ echo "Created ticket: ${TICKET_ID}"
 
 ### Step 3: Verify Ticket Detail View
 ```bash
-node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js \
+node <mopheus-integration-preview-skill-dir>/scripts/preview_screenshot.js \
   --url "/dev-space/tickets/${TICKET_ID}" \
   --output "/tmp/verify-ticket-detail-${TICKET_ID}.png"
 ```

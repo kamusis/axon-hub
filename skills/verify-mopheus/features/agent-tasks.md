@@ -19,7 +19,7 @@ Agent Tasks represent automated execution jobs triggered on tickets or standalon
 ## Driving it with verify-mopheus
 
 Preconditions:
-- Preview harness is healthy (`~/.gemini/config/skills/verify-mopheus/scripts/doctor.sh` passes).
+- Preview harness is healthy (`scripts/doctor.sh` in `verify-mopheus` passes).
 - Target ticket exists (e.g. from `ticket-lifecycle.md`).
 
 ### Step 1: Query Available Agents in dev-space
@@ -45,7 +45,7 @@ docker exec mopheus-postgres-1 psql -U mopheus -d mopheus_wt_preview_test -c \
 
 ### Step 3: Capture Ticket Activity & Agent Timeline in Web UI
 ```bash
-node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js \
+node <mopheus-integration-preview-skill-dir>/scripts/preview_screenshot.js \
   --url "/dev-space/tickets" \
   --output "/tmp/verify-agent-tasks-view.png"
 ```
@@ -53,6 +53,6 @@ node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screens
 
 ## Gotchas
 
-- **Daemon Execution State**: If the preview daemon is stopped, newly dispatched tasks will remain in status `10 (queued)`. Restart daemon with `bash ~/.gemini/config/skills/mopheus-integration-preview/scripts/restart_service.sh daemon`.
+- **Daemon Execution State**: If the preview daemon is stopped, newly dispatched tasks will remain in status `10 (queued)`. Restart daemon with `bash <mopheus-integration-preview-skill-dir>/scripts/restart_service.sh daemon`.
 - **Status Constants**: In Go and PostgreSQL, `AgentTaskStatus` is typed int: `1=deferred, 10=queued, 20=dispatched, 30=running, 40=completed, 50=failed, 60=cancelled`.
 - **SafeGo Panic Guard**: Background task workers run under `util.SafeGo` to isolate panics per task.

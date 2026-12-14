@@ -9,11 +9,11 @@ This directory is the maintained source for verifying user-facing behaviors in M
 - **Database**: PostgreSQL `mopheus_wt_preview_test` on `localhost:5432` (`mopheus-postgres-1`).
 - **Default Actor**: `alice@mopheus.dev` (Owner of `dev-space`; password resolved from `.env.worktree` / `MOPHEUS_TEST_PASSWORD`).
 - **Default Workspace**: `dev-space` (`bb08a9c4-9f3f-414d-8632-d23909bada79`).
-- **Health Gate**: Run `~/.gemini/config/skills/verify-mopheus/scripts/doctor.sh` and confirm exit code 0 before driving any feature.
+- **Health Gate**: Run `scripts/doctor.sh` (from the `verify-mopheus` skill directory) and confirm exit code 0 before driving any feature.
 
 ## Driving Conventions
 
-- **Browser UI**: Driven via `node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js` (or focused Playwright spec).
+- **Browser UI**: Driven via `node <mopheus-integration-preview-skill-dir>/scripts/preview_screenshot.js` (or focused Playwright spec).
 - **API Endpoints**: Driven via authenticated `curl` with Bearer token obtained from `POST /api/v1/auth/login`.
 - **CLI Commands**: Driven via `mopheus --profile wt-preview-test --server_url http://localhost:8230 --workspace-id bb08a9c4-9f3f-414d-8632-d23909bada79`.
 - **Target Selectors**: Prefer semantic attributes (`role`, `data-testid`, accessible label) over brittle DOM paths.

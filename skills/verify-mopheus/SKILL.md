@@ -22,30 +22,30 @@ All verification operations run against fixed local ports and database instances
 
 ## 2. Launch
 
-To start or synchronize the preview environment from the current feature worktree:
+To start or synchronize the preview environment from the current feature worktree, run `scripts/start_preview.sh` from the discovered `mopheus-integration-preview` skill directory:
 
 ```bash
-bash ~/.gemini/config/skills/mopheus-integration-preview/scripts/start_preview.sh ["<source-worktree-or-repo-dir>"]
+bash <mopheus-integration-preview-skill-dir>/scripts/start_preview.sh ["<source-worktree-or-repo-dir>"]
 ```
 
 ### Readiness Verification
-Launch is complete ONLY when `doctor.sh` reports healthy (HTTP 200 on backend health and frontend login):
+Launch is complete ONLY when `scripts/doctor.sh` (in this skill's directory) reports healthy (HTTP 200 on backend health and frontend login):
 
 ```bash
-bash ~/.gemini/config/skills/verify-mopheus/scripts/doctor.sh
+bash scripts/doctor.sh
 ```
 
 ### Individual Service Restarts
 When only frontend or backend needs rebuilding without a full reset:
 ```bash
 # Frontend only (clears .next cache, inherits .env.worktree, awaits :3230)
-bash ~/.gemini/config/skills/mopheus-integration-preview/scripts/restart_service.sh frontend
+bash <mopheus-integration-preview-skill-dir>/scripts/restart_service.sh frontend
 
 # Backend only (recompiles mopheusd and awaits :8230)
-bash ~/.gemini/config/skills/mopheus-integration-preview/scripts/restart_service.sh backend
+bash <mopheus-integration-preview-skill-dir>/scripts/restart_service.sh backend
 
 # Daemon only (restarts background task runner)
-bash ~/.gemini/config/skills/mopheus-integration-preview/scripts/restart_service.sh daemon
+bash <mopheus-integration-preview-skill-dir>/scripts/restart_service.sh daemon
 ```
 
 ---
@@ -55,7 +55,7 @@ bash ~/.gemini/config/skills/mopheus-integration-preview/scripts/restart_service
 One fast, read-only health check that validates whether the preview instance is healthy and ready to drive:
 
 ```bash
-bash ~/.gemini/config/skills/verify-mopheus/scripts/doctor.sh
+bash scripts/doctor.sh
 ```
 
 **What it checks**:
@@ -75,7 +75,7 @@ bash ~/.gemini/config/skills/verify-mopheus/scripts/doctor.sh
 Use the authenticated headless Chromium driver with native Chrome DevTools Protocol (CDP) sensors:
 
 ```bash
-node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js \
+node <mopheus-integration-preview-skill-dir>/scripts/preview_screenshot.js \
   --url "/dev-space/tickets" \
   --output "/tmp/verify-<slug>.png" \
   --cdp-log "/tmp/verify-<slug>.cdp.json" \

@@ -26,10 +26,10 @@ All preview operations run against deterministic local endpoints:
 ## Standard Workflow
 
 ### Step 1: Start or Refresh Preview Environment
-Run the launcher script with the current workspace or source worktree:
+Run the launcher script from this skill's directory with the current workspace or source worktree:
 
 ```bash
-bash ~/.gemini/config/skills/mopheus-integration-preview/scripts/start_preview.sh ["<source-worktree-or-repo-dir>"]
+bash scripts/start_preview.sh ["<source-worktree-or-repo-dir>"]
 ```
 
 **What it automatically guarantees**:
@@ -44,13 +44,13 @@ When only frontend or backend needs restarting without running the full pipeline
 
 ```bash
 # Restart frontend only (cleans .next, inherits .env.worktree, awaits :3230)
-bash ~/.gemini/config/skills/mopheus-integration-preview/scripts/restart_service.sh frontend
+bash scripts/restart_service.sh frontend
 
 # Rebuild and restart backend only (awaits :8230)
-bash ~/.gemini/config/skills/mopheus-integration-preview/scripts/restart_service.sh backend
+bash scripts/restart_service.sh backend
 
 # Restart daemon only
-bash ~/.gemini/config/skills/mopheus-integration-preview/scripts/restart_service.sh daemon
+bash scripts/restart_service.sh daemon
 ```
 
 ---
@@ -68,7 +68,7 @@ Use the freshly built preview binary to create or update test data under `alice@
 Use the built-in, authenticated headless screenshot tool:
 
 ```bash
-node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js \
+node scripts/preview_screenshot.js \
     --url "/dev-space/tickets/<ticket-id>" \
     --output "<artifact-dir>/screenshot.png" \
     [--selector "<css-selector>"] \

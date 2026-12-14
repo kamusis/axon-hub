@@ -83,12 +83,23 @@ fi
 
 # 5. Playwright Screenshot Driver Check
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PREVIEW_SCREENSHOT_TOOL="${HOME}/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js"
+SCRIPT_REAL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+PREVIEW_SCREENSHOT_TOOL="${MOPHEUS_PREVIEW_SCREENSHOT_TOOL:-}"
+if [ -z "${PREVIEW_SCREENSHOT_TOOL}" ]; then
+  for candidate in \
+    "${SCRIPT_DIR}/../../mopheus-integration-preview/scripts/preview_screenshot.js" \
+    "${SCRIPT_REAL_DIR}/../../mopheus-integration-preview/scripts/preview_screenshot.js"; do
+    if [ -f "${candidate}" ]; then
+      PREVIEW_SCREENSHOT_TOOL="${candidate}"
+      break
+    fi
+  done
+fi
 
-if [ -f "${PREVIEW_SCREENSHOT_TOOL}" ] && command -v node >/dev/null 2>&1; then
-  echo "[✓] Browser Driver: preview_screenshot.js available"
+if [ -n "${PREVIEW_SCREENSHOT_TOOL}" ] && [ -f "${PREVIEW_SCREENSHOT_TOOL}" ] && command -v node >/dev/null 2>&1; then
+  echo "[✓] Browser Driver: preview_screenshot.js available (${PREVIEW_SCREENSHOT_TOOL})"
 else
-  echo "[✗] Browser Driver: preview_screenshot.js or node missing" >&2
+  echo "[✗] Browser Driver: preview_screenshot.js or node missing (set MOPHEUS_PREVIEW_SCREENSHOT_TOOL if installed in a separate skill root)" >&2
   exit 1
 fi
 

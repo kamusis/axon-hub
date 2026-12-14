@@ -21,11 +21,11 @@ Workspace navigation and layout governance ensure unified information architectu
 ## Driving it with verify-mopheus
 
 Preconditions:
-- Preview harness is healthy (`~/.gemini/config/skills/verify-mopheus/scripts/doctor.sh` passes).
+- Preview harness is healthy (`scripts/doctor.sh` in `verify-mopheus` passes).
 
 ### Step 1: Capture Sidebar and Header on Main Tickets View
 ```bash
-node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js \
+node <mopheus-integration-preview-skill-dir>/scripts/preview_screenshot.js \
   --url "/dev-space/tickets" \
   --output "/tmp/verify-layout-tickets.png"
 ```
@@ -33,7 +33,7 @@ node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screens
 
 ### Step 2: Capture Projects View Navigation
 ```bash
-node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js \
+node <mopheus-integration-preview-skill-dir>/scripts/preview_screenshot.js \
   --url "/dev-space/projects" \
   --output "/tmp/verify-layout-projects.png"
 ```
@@ -41,7 +41,7 @@ node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screens
 
 ### Step 3: Capture Settings View Navigation
 ```bash
-node ~/.gemini/config/skills/mopheus-integration-preview/scripts/preview_screenshot.js \
+node <mopheus-integration-preview-skill-dir>/scripts/preview_screenshot.js \
   --url "/dev-space/settings" \
   --output "/tmp/verify-layout-settings.png"
 ```
