@@ -1,6 +1,6 @@
 ---
 name: go
-description: End-to-end development workflow from ticket or chat consensus to peer-reviewed code. Given a ticket URL/ID or an agreed plan in chat, automatically provisions an isolated git worktree via using-git-worktrees, guides code implementation and verification (enforcing Repro-First and Sequence-Verifiable-Units), and drives autonomous cross-agent peer review via `relay ask` (auto-selecting an available reviewer such as qoder/pi/claude/codex/agy) until approval.
+description: End-to-end development workflow from ticket or chat consensus to peer-reviewed code. Given a ticket URL/ID or an agreed plan in chat, automatically provisions an isolated git worktree via using-git-worktrees, guides code implementation and verification (enforcing Repro-First and Sequence-Verifiable-Units), and drives autonomous cross-agent peer review via `relay ask` (auto-selecting an available reviewer such as pi/qoder/claude/codex/agy) until approval.
 ---
 
 # Go: End-to-End Development & Peer Review Workflow
@@ -16,7 +16,7 @@ This skill chains the full developer lifecycle from an incoming ticket or an in-
 1. **Requirement & Scope Ingestion**: Dual-mode ingestion — parse ticket URL/ID, or inherit an agreed solution plan directly from the current conversation without external API calls.
 2. **Worktree Provisioning**: Create an isolated Git worktree branching from the repository's default branch (`<default-branch>`, typically `main` or `master`, synced with `origin/<default-branch>` when remote exists, or local `<default-branch>` in local-only repos) via `using-git-worktrees`.
 3. **Goal-Driven Implementation**: Surgical coding, mandatory Repro-First check, Sequence-Verifiable-Units (2-commit rule for bug fixes: Red then Green), diff-scoped unit verification, and mandatory local feature E2E / runtime test pass with physical evidence.
-4. **Autonomous Peer Review**: Auto-select an independent local reviewer (`qoder` / `pi` / `claude` / `codex` / `agy`), orchestrate code review via `relay ask -t review`, and loop fixes with `-t followup` until `Verdict: APPROVED`.
+4. **Autonomous Peer Review**: Auto-select an independent local reviewer (`pi` / `qoder` / `claude` / `codex` / `agy`), orchestrate code review via `relay ask -t review`, and loop fixes with `-t followup` until `Verdict: APPROVED`.
 5. **Readiness Report & Handoff**: Deliver verified summary and await user instruction (strictly honoring the git safety boundary: local worktree commits from Phase 3 are expected, but no unauthorized pushes/PRs/merges).
 
 ---
@@ -52,7 +52,7 @@ This skill chains the full developer lifecycle from an incoming ticket or an in-
 [Phase 4: Autonomous Peer Review (`relay ask`)]
   - Anti-Self-Review Invariant (highest priority — non-interactive, overrides `$RELAY_REVIEWER`):
     * If `$RELAY_REVIEWER` == current orchestrator -> log WARNING for user to update `$RELAY_REVIEWER` and autonomously override it (do NOT pause for interactive input)
-    * Prefer a different installed harness (`qoder` > `pi` > `claude` > `codex` > `agy`, excluding current)
+    * Prefer a different installed harness (`pi` > `qoder` > `claude` > `codex` > `agy`, excluding current)
     * Single-harness host fallback -> autonomously pick a DIFFERENT model (`$RELAY_REVIEWER_MODEL` != current model, else auto-select different provider/model from CLI model list) and pass `--model <other-model>`; never same-harness + same-model
   - Round 1: `relay ask <reviewer> --new [--model <model>] -w "$(pwd)" --timeout 15m -t review -m "..."` (reply on stdout, `session=<reviewer>:<id>` on stderr)
   - If blocking items: fix in worktree → re-verify → `relay ask <reviewer>:<session_id> [--model <model>] --timeout 15m -t followup -m "..."` until APPROVED
@@ -255,8 +255,8 @@ Once local changes, diff-scoped checks, and the feature's targeted surface verif
    - **Step B — Cross-Harness Auto-Detection (Preferred)**:
      Probe installed headless CLIs in order, **strictly excluding `$CURRENT_AGENT`**:
      ```bash
-     # Order: qoder (qodercli) -> pi -> claude -> codex -> agy
-     for pair in "qoder:qodercli" "pi:pi" "claude:claude" "codex:codex" "agy:agy"; do
+     # Order: pi -> qoder (qodercli) -> claude -> codex -> agy
+     for pair in "pi:pi" "qoder:qodercli" "claude:claude" "codex:codex" "agy:agy"; do
        target="${pair%%:*}"; bin="${pair#*:}"
        [ "$target" = "$CURRENT_AGENT" ] && continue
        if command -v "$bin" >/dev/null 2>&1; then
@@ -264,7 +264,7 @@ Once local changes, diff-scoped checks, and the feature's targeted surface verif
        fi
      done
      ```
-     - On hosts with `qodercli` installed (and orchestrator != `qoder`), this selects `qoder`.
+     - On hosts with `pi` installed (and orchestrator != `pi`), this selects `pi`; otherwise falls back to `qoder` (`qodercli`), `claude`, `codex`, or `agy`.
      - On hosts with `agy` + `pi`, running `/go` inside `agy` selects `pi`, and inside `pi` selects `agy`.
 
    - **Step C — Single-Harness Fallback (Autonomous Cross-Model Review, Zero Interactive Prompts)**:

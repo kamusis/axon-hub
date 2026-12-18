@@ -115,18 +115,22 @@ function parseArgs() {
 // Find Playwright chromium binary
 function findChromiumExecutable() {
   const candidates = [
+    process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
     '/usr/bin/google-chrome',
+    '/usr/bin/google-chrome-stable',
     '/usr/bin/chromium',
     '/usr/bin/chromium-browser',
-  ];
+  ].filter(Boolean);
 
   const cacheBase = path.join(process.env.HOME || '', '.cache', 'ms-playwright');
   if (fs.existsSync(cacheBase)) {
     try {
       const dirs = fs.readdirSync(cacheBase).filter((d) => d.startsWith('chromium'));
       for (const d of dirs) {
-        const shellPath = path.join(cacheBase, d, 'chrome-headless-shell-linux64', 'chrome-headless-shell');
-        if (fs.existsSync(shellPath)) candidates.unshift(shellPath);
+        for (const archDir of ['chrome-headless-shell-linux64', 'chrome-headless-shell-linux-arm64']) {
+          const shellPath = path.join(cacheBase, d, archDir, 'chrome-headless-shell');
+          if (fs.existsSync(shellPath)) candidates.unshift(shellPath);
+        }
       }
     } catch (_) {}
   }
