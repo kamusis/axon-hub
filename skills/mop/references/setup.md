@@ -68,7 +68,7 @@ mop upgrade --manifest-url <url>     # custom version manifest URL
 
    (`server_url` is also accepted as a compatible key alias.)
 
-4. Verify the active connection with `mop auth status` (or `mop --profile <name> auth status`). Explicitly check the `Server` and `User` fields in the output (`stderr`), because `mop auth status` can exit with code `0` even when unauthenticated or missing credentials.
+4. Verify the active connection with `mop auth status` (or `mop --profile <name> auth status`), adding `--output json` when a script or agent needs structured fields. From v2.2.21, the command writes status to stdout on exit 0. On failure it exits 1 and writes an error to stderr. With `--output json`, read the `code` and `error` fields from the stderr record.
 5. **Authenticate** (agent tasks inside Mopheus runtimes use runtime-injected credentials; for personal CLI sessions, prefer RFC 8628 browser device authorization):
    - **Interactive browser device login (default, recommended)** — works with password/TOTP, email code, LDAP, and Feishu/Lark SSO without creating a PAT manually:
 

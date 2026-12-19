@@ -96,7 +96,7 @@ For repository checkouts, worktrees, and GitHub/GitLab issue or PR syncing, veri
 - `mop repo list --output json` — List registered repos in this workspace (`{ repos, page, perPage, total, totalPages, hasMore }`).
 - `mop repo checkout <url> [--ref <branch|tag|commit>] [--branch <name>] [--force] --output json` — Create or refresh a task-local worktree from a registered repo. Use this instead of hard-coded local paths or `git worktree add`. Existing worktrees with local changes or unpushed commits are protected; use `--force` only to discard them. `--branch` overrides the auto-generated branch name. JSON output includes `path` and `branchName`.
 - `mop repo add <url> [url...] [--project-id <uuid> ...] [--workspace-visible] [--token <read-only-pat>] --output json` — Register git repositories with project relations and optional workspace-wide visibility.
-- `mop repo remove <url> [url...]` — Remove registered repositories.
+- `mop repo remove <url> [url...] [--output json]` — Remove registered repositories. JSON stdout lists completed removals as objects with a `url` field.
 - `mop repo pr list --repo <url> --output json` / `pr sync --repo <url> --number <n> [--state open|closed] [--ticket <id>]` — List or sync pull requests.
 - `mop repo issue list --repo <url> --output json` / `issue sync --repo <url> --number <n> [--state open|closed] [--ticket <id>]` — List or sync issues.
 - `mop repo link --ticket <ticket-id> --entity-type <git_pull_request|git_issue> --entity <entity-uuid>` / `unlink` — Link or unlink a synced PR/Issue entity UUID to a ticket.

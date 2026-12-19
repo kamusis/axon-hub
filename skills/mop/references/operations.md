@@ -40,9 +40,10 @@
 ### Runtimes & Diagnostics
 
 <!-- cli-ref:begin:runtimes -->
-- `mop runtime list [--mine] [--device <name>] [--daemon-id <id>] [--provider <name>] --output json` — List agent runtimes (raw JSON array; see `enums.md` for `status` `0=offline..3=error`).
-- `mop runtime get <id> --output json` — Get details for a single runtime.
-- `mop runtime update [<id>...] [--visibility <workspace|private>] [--enabled[=true|=false]]` — Update runtime visibility or activation state by positional ID or target filter (`--help` for all filters).
+- `mop runtime list [--mine] [--device <name>] [--daemon-id <id>] [--provider <name>] [--tag KEY=VALUE] --output json` — List agent runtimes (raw JSON array with `tags` and `customTags`; see `enums.md` for `status` `0=offline..3=error`).
+- `mop runtime get <id> --output json` — Get details for a single runtime (includes effective `tags` and `customTags`).
+- `mop runtime update [<id>...] [--filter-tag KEY=VALUE] [--visibility <workspace|private>] [--enabled[=true|=false]] [--tag KEY=VALUE | --clear-tags]` — Update runtime visibility, activation state, or controlled custom tags (`--filter-tag` selects targets; `--tag` replaces `customTags`; workspace runtime tags require workspace Admin).
+- `mop tag list --resource-type runtime --output json` / `mop tag get <id-or-key> --resource-type runtime --output json` — Inspect workspace controlled key-value tag definitions (writes via `mop tag create|update|delete` require a human workspace Owner/Admin; non-interactive `mop tag delete <id-or-key> --resource-type runtime --yes --output json` requires `--yes` or exits non-zero with `CONFIRMATION_REQUIRED`).
 - `mop runtime access get <runtime-id> --output json` — Inspect runtime visibility, owner, and member/role access grants.
 - `mop runtime access grant <runtime-id> --type <member|role> --grantee-id <uuid>` — Grant a member or role access to a private runtime.
 - `mop runtime access revoke <runtime-id> <grant-id>` — Revoke a runtime access grant.
@@ -53,32 +54,99 @@
 ### Usage Reports
 
 <!-- cli-ref:begin:usage -->
-Use the shared `--from` and `--to` flags before or after the usage subcommand. See `json_conventions.md` for total-token/cache-hit formulas and interval semantics, and run `mop usage <subcommand> --help` for exact JSON fields.
+Use `mop usage` for workspace reports. Pass `--output json` for exact counts and full IDs. The default table can abbreviate token counts and task IDs.
 
-### Activity by time range
+Run `mop schema usage` to list subcommands. Run `mop schema usage daily` to inspect flags under `inputSchema` and response fields under `outputSchema`. The response schema describes `--output json` without compact output.
 
-Pass RFC3339 timestamps or `YYYY-MM-DD` dates (date-only anchors at midnight UTC+08:00). Start is inclusive, end is exclusive (`[from, to)`). JSON returns `{ workspaceId, from, to, data }`.
+## Choose a command
 
-- `mop usage ticket --from <start> --to <end> --output json` — Count tickets by current status. Optional `--project-id` and repeatable `--assignee-type`.
-- `mop usage chat --from <start> --to <end> --output json` — Count messages per member in visible conversations.
-- `mop usage job --from <start> --to <end> --output json` — Count scheduled triggers per Job.
-- `mop usage agent-task --from <start> --to <end> --output json` — Count completed and failed tasks by end time (`agent_task` alias accepted). `data.bySource` assigns each task to the first matching source in order: `job` (including manual runs) > `chat` > `ticket` > `other`.
+| Question | Command |
+| --- | --- |
+| How many tokens did the workspace use in the period? | `mop usage summary` |
+| Which day used the most tokens or had the most failed tasks? | `mop usage daily` |
+| Which individual tasks used the most tokens? | `mop usage top-tasks` |
+| Which Agent, model, Runtime, or member accounted for the usage? | `mop usage agent`, `mop usage model`, `mop usage runtime`, or `mop usage user` |
+| Which Agent and model combinations handled work for a given user? | `mop usage user-model` |
+| How often were Skills invoked? | `mop usage skill` |
+| Which Agents saw token surges or changes in efficiency? | `mop usage insights` |
+| How many tickets, messages, Job triggers, or finished tasks were recorded? | `mop usage ticket`, `mop usage chat`, `mop usage job`, or `mop usage agent-task` |
+| What are the current workspace totals? | `mop usage dashboard` |
 
-### Daily usage and current totals
+## Set the date range
 
-Use `YYYY-MM-DD` for daily usage (both bounds inclusive).
+You can put `--from` and `--to` before or after the subcommand.
 
-- `mop usage summary --output json` — Workspace token and task totals (total tokens = `totalInputTokens + totalOutputTokens + totalCacheReadTokens + totalCacheWriteTokens`; nested `byModel[*]` uses `input`/`output`).
-- `mop usage daily --output json` — Daily token and task counts (raw JSON array).
-- `mop usage agent --output json` — Usage totals by Agent (raw JSON array).
-- `mop usage model --output json` — Token totals by model and Runtime.
-- `mop usage runtime --output json` — Usage totals by Runtime (for per-day task totals on runtime daily usage, read `dailyTaskCounts[date]` rather than summing per-model rows).
-- `mop usage user --output json` — Usage totals by member.
-- `mop usage user-model --from YYYY-MM-DD --to YYYY-MM-DD --output json` — Workspace task usage by agent and model; add `--user-id <uuid>` to filter by triggering user.
-- `mop usage skill --output json` — Skill invocation totals. Add `--daily` for daily counts.
-- `mop usage top-tasks --output json` — Tasks ranked by token usage (raw JSON array).
-- `mop usage insights --output json` — Token surges and efficiency metrics.
-- `mop usage dashboard --output json` — Current Dashboard totals (omit `--from`/`--to`).
+| Query | Date format and boundaries | December 1 through 7 |
+| --- | --- | --- |
+| Token and Skill reports | Use `YYYY-MM-DD`. Both dates are included. Pass both dates for a defined reporting period. `model`, `runtime`, `user`, `user-model`, and `skill` require both. | `--from 2026-12-01 --to 2026-12-07` |
+| Activity counts | Pass both bounds as RFC3339 timestamps or `YYYY-MM-DD` dates. Date-only bounds mean midnight at UTC+08:00. The interval includes the start and excludes the end. | `--from 2026-12-01 --to 2026-12-08` |
+| Current dashboard | Omit both date flags. | `mop usage dashboard --output json` |
+
+## Token and task reports
+
+For rows with the standard token fields, total tokens are `inputTokens + outputTokens + cacheReadTokens + cacheWriteTokens`. Durations are in milliseconds. See [JSON conventions](json_conventions.md) for the cache hit ratio formula.
+
+### Workspace totals with `summary`
+
+Use `mop usage summary --from 2026-12-01 --to 2026-12-07 --output json` for one object covering the period. Read `totalAgentTasks`, `completedAgentTasks`, `failedAgentTasks`, and `totalDurationMs` for task metrics. Sum `totalInputTokens`, `totalOutputTokens`, `totalCacheReadTokens`, and `totalCacheWriteTokens` for the workspace token total. Inside `byModel[]`, the input and output fields are `input` and `output`.
+
+### Daily trend with `daily`
+
+`mop usage daily` returns a raw array sorted by `date`. Days with no recorded usage can be absent. Each row has the four token fields plus `agentTaskCount`, `completedAgentTasks`, `failedAgentTasks`, and `totalDurationMs`. Compute the total for each row from the four token fields.
+
+Show the daily total alongside cache reads and writes.
+
+```sh
+mop usage daily --from 2026-12-01 --to 2026-12-07 --output json |
+	jq 'map({
+	  date, agentTaskCount, cacheReadTokens, cacheWriteTokens,
+	  totalTokens: (.inputTokens + .outputTokens + .cacheReadTokens + .cacheWriteTokens)
+	})'
+```
+
+### Highest-consumption tasks with `top-tasks`
+
+`mop usage top-tasks` returns a raw array sorted by `totalTokens` in descending order. Use `--limit` for 1 to 50 results, with 10 as the default. Add `--agent-id <uuid>` to rank tasks for one Agent. Omit it for a workspace-wide ranking.
+
+Use `agentTaskId` as the task identifier. Each row includes `agentId`, `agentName`, `model`, the four token fields, `totalTokens`, `durationMs`, `status`, and `createdAt`. A row can also include `ticketId`, `ticketTitle`, and `originUserId`. The date range filters recorded usage. `createdAt` is the task creation time. The ranking measures token volume.
+
+Show the ten highest-consumption tasks for one Agent. Set `AGENT_ID` to the Agent UUID. Inside an Agent task, use the value of `MOPHEUS_AGENT_ID` for the current Agent.
+
+```sh
+mop usage top-tasks --from 2026-12-01 --to 2026-12-07 \
+	--agent-id "$AGENT_ID" --limit 10 --output json |
+	jq 'map({agentTaskId, model, totalTokens, cacheReadTokens, cacheWriteTokens})'
+```
+
+### Other breakdowns
+
+| Command | Filters and JSON result |
+| --- | --- |
+| `mop usage agent` | Array grouped by `agentId`. Read `agentName`, `agentTaskCount`, and the four token fields. |
+| `mop usage model` | Object keyed by model name. Each model has `input`, `output`, cache token fields, and a `runtimes[]` breakdown. |
+| `mop usage runtime` | Array grouped by `runtimeId` with `totalAgentTasks` and token totals. For the separate Runtime daily usage response, use `dailyTaskCounts[date]` to count tasks once across models. |
+| `mop usage user` | Array grouped by originating `userId` with `agentTaskCount` and token totals. |
+| `mop usage user-model` | Array grouped by `agentId` and `model` with `agentTaskCount` and `totalTokens`. Optionally pass `--user-id <uuid>` for the triggering user. |
+| `mop usage skill` | Array of `{skillId, skillName, invocationCount}`. With `--daily`, returns workspace-wide `{date, invocationCount}` rows. |
+| `mop usage insights` | Object with `surge` and `efficiency`. Either field can be null. Read `surge.totalTokens` for period consumption and `efficiency.currAvgTokens` and `efficiency.prevAvgTokens` for the per-task comparison. |
+
+## Activity counts
+
+These commands return `{workspaceId, from, to, data}`. Read the aggregates under `.data`.
+
+| Command | Counts and filters |
+| --- | --- |
+| `mop usage ticket` | Counts tickets created in the interval by current status. Read `data.total` and `data.byStatus`. Optionally pass `--project-id <uuid>` and repeat `--assignee-type <member\|agent\|team>` for multiple types. |
+| `mop usage chat` | Counts messages sent by workspace members in visible conversations. Read `data.byUser[]`, with `userId`, `userName`, and `messagesSent`. Sum `messagesSent` for the total. |
+| `mop usage job` | Counts scheduled Job triggers. Read `data.byJob[]`, with `jobId`, `jobName`, and `triggerCount`. Sum `triggerCount` for the total. |
+| `mop usage agent-task` | Counts completed and failed tasks by end time. Read `data.total`, `data.completed`, `data.failed`, and `data.bySource`. Each task counts under the first matching source in this order, starting with `job` (including manual runs), followed by `chat`, `ticket`, and `other`. The `agent_task` alias is also accepted. |
+
+Count completed and failed tasks by source for December 1 through 7.
+
+```sh
+mop usage agent-task --from 2026-12-01 --to 2026-12-08 --output json |
+	jq '.data | {completed, failed, bySource}'
+```
 <!-- cli-ref:end:usage -->
 
 ### Memory
@@ -109,8 +177,9 @@ Use `YYYY-MM-DD` for daily usage (both bounds inclusive).
 
 <!-- cli-ref:begin:assets -->
 - `mop asset list [--concept <name>] [--env <env>] [--status <status>] --output json` — List IT assets (`{ assets, page, perPage, total, totalPages, hasMore }`).
+- `mop asset access [asset-id] [--query <asset-name>] [--operation-kind <N>] [--source <N>] [--page <N>] [--per-page <N>] --output json` lists asset usage under a workspace member session. Direct member CLI reports are unverified. A task appears once per asset.
 - `mop asset inspect <id> --output json` — View asset details, attributes, and labels.
-- `mop asset resolve <name-or-alias> --output json` — Resolve asset by ID, exact name, or alias.
+- `mop asset resolve <name-or-alias> --output json` — Resolve an asset by ID, exact name, or alias. Use an identifier without `/`. Use `:` as the separator in namespaced IDs.
 - `mop asset topology <id> [--depth <N>] [--direction downstream|upstream|both] --output json` — Explore asset dependency graph.
 - `mop asset diagram [--app <id>] [--env <env>] [--concept <name>] [-o json] [--render]` — Generate architecture diagram.
 - `mop asset path --from <src> --to <target> [--max-depth <N>] --output json` — Trace shortest causal path between assets.
@@ -136,12 +205,15 @@ Use `YYYY-MM-DD` for daily usage (both bounds inclusive).
 <!-- cli-ref:end:ssh -->
 
 <!-- cli-ref:begin:tools -->
-- `mop tool jumpserver list` / `get <asset-id> --user <user>` — Discover authorized SSH assets with personal environment credentials.
-- Add `--loglevel=debug` to print JumpServer API diagnostics to stderr, or use `--logfile <path>` to write them to a file.
+- `mop tool jumpserver list` / `get <asset-id> --user <user>` — Discover authorized SSH assets through the Daemon using the task initiator's JumpServer app. If a page exceeds the response limit, reduce `--per-page` or narrow the search.
+- `mop tool jumpserver config show` — Read the effective app settings without Access Keys. Signed-in members can use `config set` with JSON on stdin to save settings to Mopheus.
 - `mop tool jumpserver export --asset <uuid> --user <user> --group jumpserver --file assets.yaml` — Export an external authentication reference for `mop asset apply --file assets.yaml`; never stores Access Keys.
 - Redis: pass a command or `--scan` after `--`, for example `mop tool redis-cli <asset-id> -- PING`.
 - MongoDB: run a one-shot command, for example `mop tool mongosh <asset-id> -- --eval 'db.adminCommand({ping: 1})'`, or use `--file` after `--`. For SSH execution the script file must be on the execution host.
 - Both tools use the configured database route. If supplied, `--execute-on` and `--ssh-user` must match that route. Both accept Database and DatabaseInstance targets, preserve configured Database entries, and use instance endpoints with own-or-parent credentials. See the asset skill reference for resolution rules.
+- SwissQL: run `mop tool swissql exec <asset-id> 'SELECT 1'` or pass `--file <path>`. Pass the resolved `Database` or `DatabaseInstance` asset ID directly. A `Database` with its own credentials/bindings uses them directly; when it has none, Mopheus Server automatically routes to its sole `contains` child `DatabaseInstance` (recording that instance ID in audit) or returns candidate `DatabaseInstance` IDs when multiple exist so you can select one explicitly. The CLI checks access and resolves the connection through Mopheus Server, then routes SQL execution through the authenticated local Daemon proxy to SwissQL Core. The Daemon records asset-bound execution attempts. Omit `--server` in agent tasks. If the profile is missing, the local Daemon creates it from a saved password account when authorized. Managed profiles keep their ID when updated. Use `--profile-id` to select a binding when the asset has more than one.
+- SwissQL backend settings are scoped to the active Mopheus profile. Run `mop tool swissql config show` to inspect the endpoint. Use `--loglevel debug` or `--logfile` for diagnostics. Operators set it with `mop tool swissql config set --server <url>`.
+- Manage SwissQL-backed credentials in Mopheus Assets. The `connections` command group provides `get`, `list`, `test`, and `test-draft` via the local Daemon proxy. Configuration write commands (`drivers add/upload/reload`, `rules add/remove/enable/disable/reload`, `setup`, `config set`) are restricted to human operators.
 <!-- cli-ref:end:tools -->
 
 ### Revisions & Browser
@@ -160,4 +232,6 @@ Use `YYYY-MM-DD` for daily usage (both bounds inclusive).
 - `mop browser session keep <session-id>` — Transfer an Agent Task session to its user so terminal cleanup leaves the page open. Use only when the user explicitly asks to keep the page; the user can then manage it from their own CLI, and other Agent Tasks cannot take it over.
 - Browser operations use one command per RPC name with positional arguments and BrowserSkill flags, for example `mop browser click @e3 --session <session-id>` or `mop browser tab list --session <session-id>`. State-changing page actions automatically sync immediately before execution, attach the fresh context and observation, then sync afterward; inspect `cooperationSyncBefore` and `cooperationSync` in the JSON result. Screenshot and recording output paths are local to the CLI host. Remote browser upload/download are unsupported and fail locally without forwarding file paths.
 Requires the user's BrowserSkill extension online. Report errors; do not retry or switch browsers. The connection is shared across that user's workspaces.
+
+Use `--output-dir <dir>` with `browser record start` or `browser record stop` to select the local trace directory. Use `browser debug export --out <file>` to save the debug artifact. The `--json` flag selects structured command output and error records on commands that support it.
 <!-- cli-ref:end:browser -->

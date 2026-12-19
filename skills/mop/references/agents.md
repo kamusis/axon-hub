@@ -41,6 +41,8 @@ Notes:
 - `mop agent list --output json` — List agents in the workspace.
 - `mop agent transfer-owner --ids <id1,id2> --to <user-id> --output json` — Transfer ownership of selected agents to a workspace member.
 - `mop agent set-runtime --ids <id1,id2> --runtime-id <runtime-id> --output json` — Bind selected agents to a target runtime.
+- `mop agent update <id> --runtime-tag KEY=VALUE --fallback-on-failure=true|false --output json` — Configure declarative fallback tag selectors and zero-side-effect provider failure failover (returns `fallbackOnFailure` in JSON).
+- When binding a managed model on `mop agent create` or `update`, use `--thinking-level <level>` for a specific level or `--thinking-level model-default` for the model's configured default. Omit the flag when setting the binding to let the CLI decide.
 - `mop agent-task list --agent-id <agent-id> --output json` — List tasks for an agent (`{ tasks, page, perPage, total, totalPages, hasMore }`; see `enums.md` for non-contiguous `status` `1..60`).
 - `mop agent-task retry <id> [--fresh] [--prompt X]` — An authorized human member can retry a failed or cancelled task (resumes previous session by default). `mop ticket rerun <agent-task-id>` uses a task ID from `ticket runs --full-id`.
 - `mop agent-task note <id> [--note "..."] [--allow-retry true|false] [--clear]` — Set, update, or clear a resolution note on an agent task and optionally control manual retry (`--allow-retry false` disables retry).
@@ -75,6 +77,7 @@ Notes:
 - `mop skill delete <skill-id> --yes` — Delete a skill.
 - `mop skill import --url <url>` / `mop skill import --path <directory> [--update]` — Import skill packages; a local package contains `SKILL.md` with a `name:` frontmatter field (recursive scan up to 4 levels).
   With `--update`, a complete package replaces supporting files and removes paths absent from the source. A standalone `SKILL.md` preserves them.
+  Local import checks for an exact skill name before writing. A failed lookup reports the API error for that skill.
 - `mop skill export <skill-id>... --output-dir <dir>` / `mop skill export --all --output-dir <dir>` — Export workspace copy of selected or all skills, including `SKILL.md` and attached files.
 - `mop skill files list <skill-id> --output json` — List stored files (JSON includes paths and contents).
 - `mop skill files upsert <skill-id> --path <relative-path> --content-stdin` — Create or replace a workspace skill file at its relative path.

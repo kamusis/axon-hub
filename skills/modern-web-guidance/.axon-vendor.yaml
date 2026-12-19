@@ -3,5 +3,5 @@ vendor: modern-web-guidance
 repo: https://github.com/GoogleChrome/modern-web-guidance.git
 subdir: skills/modern-web-guidance
 ref: main
-commit: 583b65a74d801452949eee62242c1e432b804b1e
-synced_at: 2026-12-12T03:28:07.040750446Z
+commit: f86bda736bdb4cf7391e097b74adb0c2c8b700d0
+synced_at: 2026-12-19T07:51:57.904719141Z

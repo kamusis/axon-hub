@@ -4,6 +4,12 @@
 
 Cross-command rules for parsing `--output json` payloads reliably. For single-command field details and exact flag contracts, run `mop <command> <subcommand> --help`.
 
+## Errors and exit status
+
+Check the exit status before parsing stdout. On failure, the CLI exits 1 and reports an error on stderr. With `--output json` or the Browser command’s `--json` flag, the error record has `success: false`, `data: null`, `code`, and `error`. Use `code` to handle a known failure. A batch command can report completed items on stdout before returning a failure for other items.
+
+When a batch has multiple failures, the JSON error record also includes an `errors` array. Read each item's `code` and `error` for its cause and context. The top-level `code` is shared when all failures have the same code.
+
 ## 1. Top-Level Envelopes & Pagination
 
 List commands use four distinct JSON envelope patterns. Check the pattern before writing parsers or `jq` expressions:

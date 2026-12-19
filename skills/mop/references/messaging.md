@@ -3,6 +3,7 @@
 | User Goal | Command |
 | --- | --- |
 | List unread inbox notifications | `mop inbox list --unread --output json --compact` |
+| List or bulk-manage filtered inbox notifications | `mop inbox list/read-all/archive-all/archive-all-read/unarchive-all/delete-all [--lifecycle inbox\|snoozed\|archived] [--category <cat>] [--exclude] [--read-state all\|read\|unread] [--actor <key>] [--received-after <rfc3339>]` |
 | List chat sessions | `mop chat list --output json --compact` |
 | Read messages in a chat session | `mop chat message "$session_id" --output json --compact` |
 | List channel installations & sessions | `mop channel list --output json --compact` and `mop channel chat "$installation_id" --output json --compact` |
