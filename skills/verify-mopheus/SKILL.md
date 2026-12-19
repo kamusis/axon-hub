@@ -69,7 +69,11 @@ bash scripts/doctor.sh
 
 ---
 
-## 4. Drive
+## 4. Plan-First Gate & Drive
+
+Before driving verification flows or capturing screenshots for a multi-item change, follow the branch-scoped **Plan-First Gate** in `mopheus-integration-preview`:
+- Derive `<branch-slug>` from the sanitized git branch name (never from a ticket number alone, since one ticket can span multiple phased PR branches).
+- **Reuse before writing**: first check whether `e2e-test-plan-<branch-slug>.md` already exists in `/tmp/mopheus-preview/<branch-slug>/` (or `<artifact-dir>/`, or a path referenced in the conversation/ticket). If it exists and matches the current `git diff`, read and execute it directly without rewriting (patch only deltas if needed); otherwise write it before running tests, then check off `[ ]` → `[x]` item by item with evidence paths.
 
 ### A. Web UI Driving & CDP Full-Spectrum Audit
 Use the authenticated headless Chromium driver with native Chrome DevTools Protocol (CDP) sensors:
