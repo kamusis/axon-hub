@@ -46,6 +46,9 @@ bash <mopheus-integration-preview-skill-dir>/scripts/restart_service.sh backend
 
 # Daemon only (restarts background task runner)
 bash <mopheus-integration-preview-skill-dir>/scripts/restart_service.sh daemon
+
+# Clean teardown when done (stops backend :8230, frontend :3230, and wt-preview-test daemon)
+bash <mopheus-integration-preview-skill-dir>/scripts/stop_preview.sh
 ```
 
 ---

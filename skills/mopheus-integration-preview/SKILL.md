@@ -33,11 +33,12 @@ bash scripts/start_preview.sh ["<source-worktree-or-repo-dir>"]
 ```
 
 **What it automatically guarantees**:
-1. **Code Sync**: Rsyncs feature code into `.worktrees/preview-test`.
-2. **Clean Process Lifecycle**: Kills stale processes on `:8230` and `:3230`.
-3. **Database Migrations & Feature Flags**: Executes `go run ./cmd/migrate up` so new migrations and schema changes are immediately applied; syncs `workspace_feature` so newly added features are enabled in `dev-space`.
-4. **Backend Build**: Incremental compile of `server/bin/mopheusd` and `server/bin/mopheus`.
-5. **Clean Frontend State**: Purges `apps/web/.next` compile cache before starting Next.js on `:3230` to prevent Turbopack CSS/chunk reuse.
+1. **Strict Worktree Isolation**: Always runs inside `.worktrees/preview-test` (auto-provisions it as a detached git worktree if missing; never falls back to polluting your source worktree or primary repo) and rsyncs feature code into it, auto-installing `pnpm` dependencies when `node_modules` is missing or `pnpm-lock.yaml` changes.
+2. **Clean Process Lifecycle**: Invokes `scripts/stop_preview.sh` first to cleanly stop any stale preview backend (`:8230`), frontend (`:3230`), and `wt-preview-test` daemon.
+3. **Profile-Scoped Daemon Isolation**: Runs the preview daemon with `MOPHEUS_DAEMON_PROFILE_SCOPED=true` so `daemon.key`, `rotate.token`, `daemon.pid`, and logs stay strictly under `~/.mopheus/profiles/wt-preview-test/` and never overwrite `~/.mopheus/rotate.token` or touch the `default` profile.
+4. **Database Migrations & Feature Flags**: Executes `go run ./cmd/migrate up` so new migrations and schema changes are immediately applied; syncs `workspace_feature` so newly added features are enabled in `dev-space`.
+5. **Backend Build**: Incremental compile of `server/bin/mopheusd` and `server/bin/mopheus`.
+6. **Clean Frontend State**: Purges `apps/web/.next` compile cache before starting Next.js on `:3230` to prevent Turbopack CSS/chunk reuse.
 
 ### Step 1b (Optional): Single Service Restart
 When only frontend or backend needs restarting without running the full pipeline:
@@ -51,6 +52,9 @@ bash scripts/restart_service.sh backend
 
 # Restart daemon only
 bash scripts/restart_service.sh daemon
+
+# Clean teardown: stop backend (:8230), frontend (:3230), and wt-preview-test daemon together
+bash scripts/stop_preview.sh
 ```
 
 ---
@@ -143,3 +147,12 @@ node scripts/preview_screenshot.js \
 Before claiming verification complete:
 1. Inspect every captured screenshot via `read_file` and confirm every `.cdp.json` reports 0 console/page/network errors.
 2. Confirm the branch E2E test plan (`e2e-test-plan-<branch-slug>.md`) has every applicable item marked `[x]` with evidence and zero unexplained `[ ]` or `[!]` items.
+
+### Step 6: Clean Teardown (Prevent Orphan Preview Daemon)
+When verification is finished, stop the entire preview stack (backend `:8230`, frontend `:3230`, systemd preview units, and `wt-preview-test` daemon) in one command instead of only killing HTTP ports:
+
+```bash
+bash scripts/stop_preview.sh ["<repo-or-worktree-dir>"]
+```
+
+This leaves your host `default` CLI/daemon, selfhost containers, and shared `mopheus-postgres-1` container untouched.

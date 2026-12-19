@@ -32,9 +32,11 @@ function resolveDefaultPassword() {
   try {
     const toplevel = execSync('git rev-parse --show-toplevel', { stdio: ['pipe', 'pipe', 'ignore'] }).toString().trim();
     if (toplevel && !searchDirs.includes(toplevel)) searchDirs.push(toplevel);
-    const commonDir = execSync('git rev-parse --git-common-dir', { stdio: ['pipe', 'pipe', 'ignore'] }).toString().trim();
+    const commonDir = execSync('git rev-parse --path-format=absolute --git-common-dir', { stdio: ['pipe', 'pipe', 'ignore'] }).toString().trim();
     if (commonDir) {
       const parent = path.resolve(commonDir, '..');
+      const previewDir = path.join(parent, '.worktrees', 'preview-test');
+      if (!searchDirs.includes(previewDir)) searchDirs.unshift(previewDir);
       if (!searchDirs.includes(parent)) searchDirs.push(parent);
     }
   } catch {}

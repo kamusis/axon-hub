@@ -15,6 +15,8 @@ for node_bin in "$HOME"/.nvm/versions/node/*/bin; do
 done
 export PATH="$HOME/.local/bin:$HOME/.local/share/pnpm:$HOME/Library/pnpm:/opt/homebrew/bin:/opt/homebrew/sbin:/usr/local/go/bin:/usr/local/bin:$HOME/go/bin:$PATH"
 
+export MOPHEUS_DAEMON_PROFILE_SCOPED=true
+
 FIXED_DAEMON_ID="5864c916-5e33-4137-8244-d435fd451561"
 DEV_SPACE_ID="bb08a9c4-9f3f-414d-8632-d23909bada79"
 
@@ -29,18 +31,21 @@ SOURCE_REAL="$(cd "$SOURCE_DIR" && pwd -P)"
 if git -C "$SOURCE_REAL" rev-parse --git-common-dir >/dev/null 2>&1; then
     COMMON_DIR="$(git -C "$SOURCE_REAL" rev-parse --path-format=absolute --git-common-dir)"
     PRIMARY_REPO="$(cd "$COMMON_DIR/.." && pwd -P)"
-elif [ -d "$HOME/CascadeProjects/mopheus" ]; then
-    PRIMARY_REPO="$(cd "$HOME/CascadeProjects/mopheus" && pwd -P)"
 else
-    PRIMARY_REPO="$SOURCE_REAL"
+    echo "ERROR: $SOURCE_REAL is not inside a git repository; cannot provision .worktrees/preview-test safely." >&2
+    exit 1
 fi
 
-# Prefer dedicated .worktrees/preview-test if present; otherwise run directly in SOURCE_REAL
-if [ -d "$PRIMARY_REPO/.worktrees/preview-test" ]; then
-    PREVIEW_DIR="$(cd "$PRIMARY_REPO/.worktrees/preview-test" && pwd -P)"
-else
-    PREVIEW_DIR="$SOURCE_REAL"
+# Always isolate preview builds/logs/.env.worktree inside .worktrees/preview-test.
+# Auto-provision a detached git worktree if missing instead of polluting SOURCE_REAL.
+PREVIEW_TARGET="$PRIMARY_REPO/.worktrees/preview-test"
+if [ ! -d "$PREVIEW_TARGET" ]; then
+    echo "==> Provisioning isolated preview worktree at $PREVIEW_TARGET..."
+    mkdir -p "$PRIMARY_REPO/.worktrees"
+    git -C "$PRIMARY_REPO" worktree prune 2>/dev/null || true
+    git -C "$PRIMARY_REPO" worktree add --detach "$PREVIEW_TARGET" HEAD
 fi
+PREVIEW_DIR="$(cd "$PREVIEW_TARGET" && pwd -P)"
 
 # Warn (never silently fix) if the host CLI was repointed at a repo/worktree build.
 # The host CLI is the production tool for https://dev.mopheus.ai and must stay independent.
@@ -54,19 +59,6 @@ for host_cli in "$HOME/.local/bin/mopheus" "$HOME/.local/bin/mop"; do
             ;;
     esac
 done
-
-kill_port() {
-    local port="$1"
-    if command -v fuser >/dev/null 2>&1; then
-        fuser -k "${port}/tcp" >/dev/null 2>&1 || true
-    fi
-    local pids
-    pids="$(lsof -nP -tiTCP:"$port" -sTCP:LISTEN 2>/dev/null || true)"
-    if [ -n "$pids" ]; then
-        # shellcheck disable=SC2086
-        kill -9 $pids 2>/dev/null || true
-    fi
-}
 
 is_port_listening() {
     local port="$1"
@@ -96,6 +88,7 @@ if [ "$SOURCE_REAL" != "$PREVIEW_DIR" ]; then
         --exclude='__pycache__' \
         --exclude='.env.worktree' \
         --exclude='.env.local' \
+        --exclude='.preview-lockfile.sha256' \
         --exclude='*.log' \
         --exclude='*.pid' \
         --exclude='*.tmp' \
@@ -105,11 +98,7 @@ fi
 cd "$PREVIEW_DIR"
 
 echo "==> [1/6] Stopping stale preview processes & daemon..."
-if [ -x "$PREVIEW_DIR/server/bin/mopheus" ]; then
-    "$PREVIEW_DIR/server/bin/mopheus" daemon stop --profile wt-preview-test --force 2>/dev/null || true
-fi
-kill_port 8230
-kill_port 3230
+bash "$SCRIPT_DIR/stop_preview.sh" "$PREVIEW_DIR"
 sleep 1
 
 echo "==> [2/6] Initializing .env.worktree & ensuring PostgreSQL..."
@@ -209,11 +198,30 @@ fi
 echo "==> [6/6] Logging in as alice@mopheus.dev, switching workspace & launching daemon + frontend..."
 echo y | "$PREVIEW_DIR/server/bin/mopheus" --profile "$MOPHEUS_PROFILE" --server_url "http://localhost:${BACKEND_PORT}" login --email alice@mopheus.dev --password "$PREVIEW_LOGIN_PASSWORD" >/dev/null
 "$PREVIEW_DIR/server/bin/mopheus" --profile "$MOPHEUS_PROFILE" --server_url "http://localhost:${BACKEND_PORT}" workspace switch "$DEV_SPACE_ID" >/dev/null
-"$PREVIEW_DIR/server/bin/mopheus" --profile "$MOPHEUS_PROFILE" --server_url "http://localhost:${BACKEND_PORT}" daemon start --daemon-id "$FIXED_DAEMON_ID" --sandbox-enabled=false --allow-root
+MOPHEUS_DAEMON_PROFILE_SCOPED=true "$PREVIEW_DIR/server/bin/mopheus" --profile "$MOPHEUS_PROFILE" --server_url "http://localhost:${BACKEND_PORT}" daemon start --daemon-id "$FIXED_DAEMON_ID" --sandbox-enabled=false --allow-root
 
 if [ "${SKIP_FRONTEND:-false}" = "true" ]; then
     echo "==> Skipping frontend launch as requested (SKIP_FRONTEND=true)..."
 else
+    # Ensure node_modules exist and match pnpm-lock.yaml in the isolated preview worktree.
+    LOCKFILE_HASH_FILE="$PREVIEW_DIR/.preview-lockfile.sha256"
+    CURRENT_LOCK_HASH=""
+    if [ -f "$PREVIEW_DIR/pnpm-lock.yaml" ]; then
+        if command -v sha256sum >/dev/null 2>&1; then
+            CURRENT_LOCK_HASH="$(sha256sum "$PREVIEW_DIR/pnpm-lock.yaml" | awk '{print $1}')"
+        elif command -v shasum >/dev/null 2>&1; then
+            CURRENT_LOCK_HASH="$(shasum -a 256 "$PREVIEW_DIR/pnpm-lock.yaml" | awk '{print $1}')"
+        fi
+    fi
+    SAVED_LOCK_HASH="$(cat "$LOCKFILE_HASH_FILE" 2>/dev/null || true)"
+    if [ ! -d "$PREVIEW_DIR/node_modules" ] || [ ! -d "$PREVIEW_DIR/apps/web/node_modules" ] || { [ -n "$CURRENT_LOCK_HASH" ] && [ "$CURRENT_LOCK_HASH" != "$SAVED_LOCK_HASH" ]; }; then
+        echo "==> Installing workspace dependencies in $PREVIEW_DIR (pnpm install --frozen-lockfile)..."
+        (cd "$PREVIEW_DIR" && pnpm install --frozen-lockfile)
+        if [ -n "$CURRENT_LOCK_HASH" ]; then
+            printf '%s\n' "$CURRENT_LOCK_HASH" > "$LOCKFILE_HASH_FILE"
+        fi
+    fi
+
     rm -f "$PREVIEW_DIR/frontend.log"
     echo "==> Cleaning stale Next.js cache to avoid Turbopack chunk reuse..."
     rm -rf "$PREVIEW_DIR/apps/web/.next"

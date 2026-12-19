@@ -2,6 +2,8 @@
 # restart_service.sh — Restart an individual preview service cleanly without full reprovisioning
 set -eo pipefail
 
+export MOPHEUS_DAEMON_PROFILE_SCOPED=true
+
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 
 export NVM_DIR="$HOME/.nvm"
@@ -21,17 +23,17 @@ TARGET_DIR="${2:-$PWD}"
 if git -C "$TARGET_DIR" rev-parse --git-common-dir >/dev/null 2>&1; then
     COMMON_DIR="$(git -C "$TARGET_DIR" rev-parse --path-format=absolute --git-common-dir)"
     PRIMARY_REPO="$(cd "$COMMON_DIR/.." && pwd -P)"
-elif [ -d "$HOME/CascadeProjects/mopheus" ]; then
-    PRIMARY_REPO="$(cd "$HOME/CascadeProjects/mopheus" && pwd -P)"
 else
-    PRIMARY_REPO="$TARGET_DIR"
+    echo "ERROR: $TARGET_DIR is not inside a git repository." >&2
+    exit 1
 fi
 
-if [ -d "$PRIMARY_REPO/.worktrees/preview-test" ]; then
-    PREVIEW_DIR="$(cd "$PRIMARY_REPO/.worktrees/preview-test" && pwd -P)"
-else
-    PREVIEW_DIR="$TARGET_DIR"
+PREVIEW_TARGET="$PRIMARY_REPO/.worktrees/preview-test"
+if [ ! -d "$PREVIEW_TARGET" ]; then
+    echo "ERROR: Isolated preview worktree not found at $PREVIEW_TARGET. Run start_preview.sh first." >&2
+    exit 1
 fi
+PREVIEW_DIR="$(cd "$PREVIEW_TARGET" && pwd -P)"
 
 cd "$PREVIEW_DIR"
 
@@ -125,9 +127,9 @@ case "$SERVICE" in
     daemon)
         echo "==> Restarting preview daemon..."
         if [ -x "$PREVIEW_DIR/server/bin/mopheus" ]; then
-            "$PREVIEW_DIR/server/bin/mopheus" daemon stop --profile "$MOPHEUS_PROFILE" --force 2>/dev/null || true
+            MOPHEUS_DAEMON_PROFILE_SCOPED=true "$PREVIEW_DIR/server/bin/mopheus" daemon stop --profile "$MOPHEUS_PROFILE" --force 2>/dev/null || true
             sleep 1
-            "$PREVIEW_DIR/server/bin/mopheus" --profile "$MOPHEUS_PROFILE" --server_url "http://localhost:${BACKEND_PORT}" daemon start --daemon-id "$FIXED_DAEMON_ID" --sandbox-enabled=false --allow-root
+            MOPHEUS_DAEMON_PROFILE_SCOPED=true "$PREVIEW_DIR/server/bin/mopheus" --profile "$MOPHEUS_PROFILE" --server_url "http://localhost:${BACKEND_PORT}" daemon start --daemon-id "$FIXED_DAEMON_ID" --sandbox-enabled=false --allow-root
             echo "Daemon restarted."
         else
             echo "ERROR: mopheus CLI not found in $PREVIEW_DIR/server/bin/" >&2

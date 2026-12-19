@@ -11,12 +11,17 @@ TEST_EMAIL="${MOPHEUS_TEST_EMAIL:-alice@mopheus.dev}"
 TEST_PASSWORD="${MOPHEUS_TEST_PASSWORD:-${ADMIN_PASSWORD:-}}"
 
 if [ -z "${TEST_PASSWORD}" ]; then
-  search_dirs=( "." )
+  search_dirs=()
+  if git rev-parse --git-common-dir >/dev/null 2>&1; then
+    primary_repo="$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P)"
+    search_dirs+=( "${primary_repo}/.worktrees/preview-test" )
+  fi
+  search_dirs+=( "." )
   if git rev-parse --show-toplevel >/dev/null 2>&1; then
     search_dirs+=( "$(git rev-parse --show-toplevel)" )
   fi
-  if git rev-parse --git-common-dir >/dev/null 2>&1; then
-    search_dirs+=( "$(cd "$(git rev-parse --path-format=absolute --git-common-dir)/.." && pwd -P)" )
+  if [ -n "${primary_repo:-}" ]; then
+    search_dirs+=( "${primary_repo}" )
   fi
   for dir in "${search_dirs[@]}"; do
     for env_file in "${dir}/.env.worktree" "${dir}/.env"; do
